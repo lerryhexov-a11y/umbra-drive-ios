@@ -11176,11 +11176,14 @@ ${body}
   const TIER = { uTier: { value: 2 } };
 
   // ---- our own textures, made once, and again if the player asks for finer or coarser ones ----
+  const IS_PHONE_TEX = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
   const DETAIL = {
     low: { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] },
-    high: { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
-    ultra: (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820
-      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 192, 0.5] }
+    high: IS_PHONE_TEX
+      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
+      : { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
+    ultra: IS_PHONE_TEX
+      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
       : { asphalt: 2048, cracks: 2048, soil: 1024, atlas: [] },
   };
   let maps = null, wanted = null, made = null;
@@ -12711,7 +12714,8 @@ void main() {
   // The baked light the shaders read: mountains and trees in the way of the low sun.
   function bakeSun(trees) {
     const sun = SHARED.uSunDir.value;
-    const map = Terrain.sunMap([sun.x, sun.y, sun.z], trees, 2048);
+    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+    const map = Terrain.sunMap([sun.x, sun.y, sun.z], trees, isPhone ? 1024 : 2048);
     const texture = new THREE.DataTexture(map.data, map.width, map.height);
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -15034,7 +15038,8 @@ void main() {
   function build(scene, renderer) {
     const quality = Gfx.quality;
     const sun = SHARED.uSunDir.value;
-    const land = Massif.build([sun.x, sun.y, sun.z], quality === 'low' || quality === 'medium' ? 1150 : 2300);
+    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+    const land = Massif.build([sun.x, sun.y, sun.z], isPhone || quality === 'low' || quality === 'medium' ? 1150 : 2300);
     const tFarNoise = noiseMap();
     const uniforms = {
       ...SHARED,
@@ -15103,7 +15108,8 @@ void main() {
       const full = list.length;
       mesh.onBeforeRender = () => {
         const q = Gfx.quality;
-        mesh.count = q === 'low' ? Math.floor(full * 0.35) : q === 'medium' ? Math.floor(full * 0.8) : full;
+        const cap = isPhone ? 0.65 : 1;
+        mesh.count = Math.floor(full * cap * (q === 'low' ? 0.35 : q === 'medium' ? 0.8 : 1));
       };
       group.add(mesh);
       trees += full;
@@ -40116,7 +40122,7 @@ void main() {
   // what a finer scene may take: texels, and samples in all. Beyond that it is drawn less fine
   // (eight samples a texel become four first), and `drawn` says what came of it.
   const IS_PHONE = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-  const FINEST = IS_PHONE ? 3.2e6 : 16e6, MOST = IS_PHONE ? 6.4e6 : 48e6;
+  const FINEST = IS_PHONE ? 1.65e6 : 16e6, MOST = IS_PHONE ? 3.3e6 : 48e6;
   let depth = null, lightA = null, lightB = null, airA = null, airB = null, dof = null, dofB = null, film = null;
   const half = () => ({ type: THREE.HalfFloatType, depthBuffer: false });
   const exact = () => ({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -40142,9 +40148,9 @@ void main() {
     const area = Math.max(1, w * h), side = level.limit || 8192;
     const fits = (g, n) => area * g * g <= FINEST && area * g * g * Math.max(n, 1) <= MOST;
     grid = level.grid > 1 ? level.grid : 1;
-    samples = IS_PHONE ? Math.min(level.samples || 0, 2) : (level.samples || 0);
-    if (IS_PHONE && area > 2.4e6) {
-      const k = Math.sqrt(2.4e6 / area);
+    samples = IS_PHONE ? 0 : (level.samples || 0);
+    if (IS_PHONE && area > 1.65e6) {
+      const k = Math.sqrt(1.65e6 / area);
       w = Math.max(64, Math.round(w * k));
       h = Math.max(64, Math.round(h * k));
     }
@@ -40154,12 +40160,11 @@ void main() {
     if (grid < 1.1) grid = 1;
     // a canvas so large that the finer scene came out with fewer samples a pixel than the card's
     // own samples give alone: those alone, then
-    const alone = IS_PHONE ? Math.min(level.plain || level.samples || 0, 2) : (level.plain || level.samples || 0);
+    const alone = IS_PHONE ? 0 : (level.plain || level.samples || 0);
     if (level.grid > 1 && grid * grid * Math.max(samples, 1) < alone) {
       grid = 1;
       samples = alone;
     }
-    if (IS_PHONE && grid > 1) samples = 0;
     scene =new THREE.WebGLRenderTarget(Math.round(w * grid), Math.round(h * grid), { type: THREE.HalfFloatType, samples });
     flat = grid > 1 ? new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }) : null;
     settled = level.taa ? [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, half())) : [];   // a photograph makes its own when it is first taken
@@ -40177,8 +40182,8 @@ void main() {
         airB = new THREE.WebGLRenderTarget(qw, qh, exact());
       }
     }
-    dof = new THREE.WebGLRenderTarget(hw, hh, half());
-    dofB = new THREE.WebGLRenderTarget(hw, hh, half());
+    dof = IS_PHONE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
+    dofB = IS_PHONE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
     film = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
     VIEW.uHalf.value.set(hw, hh);
     // only what the shaders themselves are built from: a change of size or samples compiles nothing
@@ -40432,6 +40437,11 @@ void main() {
     // ---- depth of field, when a camera asks for it ----
     const lensDof = fx.dof && fx.dof.amount > 0.01 ? fx.dof : null;
     if (lensDof) {
+      if (!dof) {
+        const hw = Math.max(1, width >> 1), hh = Math.max(1, height >> 1);
+        dof = new THREE.WebGLRenderTarget(hw, hh, half());
+        dofB = new THREE.WebGLRenderTarget(hw, hh, half());
+      }
       const circle = lensDof.amount * dof.height * 0.022;
       M.dof.uniforms.tSrc.value = past.texture;
       M.dof.uniforms.uTexel.value.set(1 / dof.width, 1 / dof.height);
@@ -40473,7 +40483,7 @@ void main() {
     D.tScene.value = sceneNow;
     D.tBloom.value = chain[0].texture;
     D.tShafts.value = rays[0].texture;
-    D.tDof.value = dof.texture;
+    D.tDof.value = dof ? dof.texture : WHITE_TEXEL;
     D.uShafts.value = on(level.shafts) ? facing * tune.shafts : 0;
     D.uBloom.value = tune.bloom * glow;
     // the eye closes down a little when it looks into the sun
@@ -40555,10 +40565,10 @@ const Gfx = (() => {
     ultra: { scale: r => Math.min(Math.max(r, 1), 2), samples: 4, ao: 9, contact: 12, air: 20, blur: 12, edge: 10, dof: 32, heat: 1, taa: true, still: 1 },
   };
   const PHONE_LEVELS = {
-    low: { scale: r => Math.min(r, 1.5), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 4, dof: 0, heat: 0, taa: false, still: 0 },
-    medium: { scale: r => Math.min(r, 2.0), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 8, dof: 10, heat: 1, taa: false, still: 1 },
-    high: { scale: r => Math.min(r, 2.25), samples: 0, ao: 4, contact: 0, air: 0, blur: 6, edge: 8, dof: 14, heat: 1, taa: false, still: 1 },
-    ultra: { scale: r => Math.min(r, 2.5), samples: 0, ao: 6, contact: 0, air: 8, blur: 8, edge: 10, dof: 18, heat: 1, taa: true, still: 1 },
+    low: { scale: r => Math.min(r, 1.45), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 4, dof: 0, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 1.75), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 6, dof: 10, heat: 1, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 2.05), samples: 0, ao: 0, contact: 0, air: 0, blur: 5, edge: 8, dof: 12, heat: 1, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.25), samples: 0, ao: 4, contact: 0, air: 0, blur: 6, edge: 8, dof: 14, heat: 1, taa: false, still: 1 },
   };
   const LEVELS = IS_PHONE ? PHONE_LEVELS : DESKTOP_LEVELS;
   let quality = 'high';
@@ -40601,11 +40611,11 @@ const Gfx = (() => {
     const base = LEVELS[quality], out = { ...base };
     delete out.scale;
     const cap = learn() || 4;
-    const fine = chosen.scale === 'auto' ? 1 : (IS_PHONE ? Math.min(Math.max(chosen.scale, 100), 125) : Math.max(chosen.scale, 100)) / 100;
-    const aa = chosen.aa === 'auto' ? base.samples : (IS_PHONE && chosen.aa === 16 ? 2 : chosen.aa);
+    const fine = chosen.scale === 'auto' ? 1 : (IS_PHONE ? Math.min(Math.max(chosen.scale, 100), 115) : Math.max(chosen.scale, 100)) / 100;
+    const aa = chosen.aa === 'auto' ? base.samples : (IS_PHONE ? 0 : chosen.aa);
     out.grid = fine;
     out.samples = Math.min(aa, cap);
-    if (aa === 16) {
+    if (!IS_PHONE && aa === 16) {
       // never less than eight samples a texel of the same scene would be
       out.grid = Math.max(fine, 2);
       out.samples = Math.min(out.grid * out.grid * 4 >= fine * fine * 8 ? 4 : 8, cap);
@@ -40613,12 +40623,12 @@ const Gfx = (() => {
     }
     out.limit = widest || 8192;
     if (chosen.aa === 0) out.edge = 0;
-    out.taa = chosen.taa === 'auto' ? !!base.taa : chosen.taa;
+    out.taa = IS_PHONE ? false : (chosen.taa === 'auto' ? !!base.taa : chosen.taa);
     out.still = base.still || out.taa ? 1 : 0;
     out.sharp = chosen.sharp;
-    if (chosen.ao !== 'auto') [out.ao, out.contact] = [[0, 0], [6, 8], [12, 16]][chosen.ao];
+    if (chosen.ao !== 'auto') [out.ao, out.contact] = IS_PHONE ? [[0, 0], [4, 0], [6, 0]][chosen.ao] : [[0, 0], [6, 8], [12, 16]][chosen.ao];
     out.shafts = chosen.rays === 0 ? 0 : 1;
-    if (chosen.rays !== 'auto') out.air = [0, 12, 24][chosen.rays];
+    if (chosen.rays !== 'auto') out.air = IS_PHONE ? [0, 0, 8][chosen.rays] : [0, 12, 24][chosen.rays];
     if (chosen.blur !== 'auto') out.blur = [0, 8, 12][chosen.blur];
     out.blurGain = chosen.blur === 2 ? 1.5 : 1;
     out.bloom = chosen.bloom === 'auto' ? 1 : [0, 1, 1.8][chosen.bloom];
@@ -41405,12 +41415,17 @@ async function boot() {
     toMenu();
     // every shader is compiled before the curtain lifts, off the main thread where it can be,
     // for the HDR target it is drawn into (compiled for the screen it would be built twice)
-    renderer.setRenderTarget(Post.target());
-    const compiled = renderer.compileAsync(scene, camera);
-    renderer.setRenderTarget(null);
-    await compiled;
+    const isPhoneBoot = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+    if (!isPhoneBoot) {
+      renderer.setRenderTarget(Post.target());
+      const compiled = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await compiled;
+    } else {
+      await new Promise(r => setTimeout(r, 32));
+    }
     game.ready = true;
-    draw(0);
+    if (!isPhoneBoot) draw(0);
   });
   await step(1, () => document.body.classList.add('ready'));
   last = performance.now();
