@@ -2,7 +2,10 @@ import UIKit
 import Capacitor
 
 class UmbraViewController: CAPBridgeViewController {
-    override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
-    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    override open var prefersStatusBarHidden: Bool { true }
+
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        setStatusBarVisible(false)
+    }
 }
