@@ -749,7 +749,7 @@ const bodyParams = curveTable(
   ['yc', 'fz', 'fy', 'sz', 'sy', 'mz', 'my', 'lz', 'ly', 'bz', 'by'],
   BODY_STATIONS, 5e-4);
 
-const ROW_TOP = 56, ROW_FIL = 8, ROW_SIDE = 47, ROW_FIL2 = 6, ROW_UNDER = 4;
+const ROW_TOP = IS_MOBILE ? 30 : 56, ROW_FIL = IS_MOBILE ? 6 : 8, ROW_SIDE = IS_MOBILE ? 26 : 47, ROW_FIL2 = IS_MOBILE ? 4 : 6, ROW_UNDER = IS_MOBILE ? 3 : 4;
 const BODY_ROWS = ROW_TOP + ROW_FIL + ROW_SIDE + ROW_FIL2 + ROW_UNDER;
 const SHOULDER_ROW = ROW_TOP + ROW_FIL / 2;
 
@@ -847,7 +847,7 @@ function bodyColumns() {
   while (x < CAR.nose - 0.004) {
     xs.push(x);
     const end = Math.min(x - CAR.tail, CAR.nose - x);
-    x += end < 0.1 ? 0.005 : end < 0.3 ? 0.009 : 0.0125;
+    x += IS_MOBILE ? (end < 0.1 ? 0.015 : end < 0.3 ? 0.025 : 0.036) : (end < 0.1 ? 0.005 : end < 0.3 ? 0.009 : 0.0125);
   }
   xs.push(CAR.nose);
   return xs;
@@ -895,7 +895,7 @@ function insetOutline(pts, d) {
 }
 
 // Flat panel inside a mirrored outline, as an even grid (a fan would show in the baked light).
-function panelGrid(outline, x, cols = 44, rows = 20) {
+function panelGrid(outline, x, cols = IS_MOBILE ? 22 : 44, rows = IS_MOBILE ? 12 : 20) {
   const zMax = Math.max(...outline.map(p => p[0]));
   const span = z => {
     let lo = Infinity, hi = -Infinity;
@@ -974,7 +974,7 @@ const CANOPY_STATIONS = [
   [1.14, 0.140, 0.650],
 ];
 const canopyParams = curveTable(['zc', 'yr'], CANOPY_STATIONS, 5e-4);
-const CANOPY_ROWS = 76;
+const CANOPY_ROWS = IS_MOBILE ? 40 : 76;
 // Both ends dive under the shell so no open edge is ever visible.
 const CANOPY_X0 = -1.82, CANOPY_X1 = 1.14;
 
@@ -995,7 +995,7 @@ function canopySection(x) {
 }
 
 function buildCanopyHalf() {
-  const cols = 270;
+  const cols = IS_MOBILE ? 135 : 270;
   const xs = [];
   for (let i = 0; i < cols; i++) xs.push(lerp(CANOPY_X0, CANOPY_X1, i / (cols - 1)));
   const sections = xs.map(canopySection);
@@ -1321,15 +1321,15 @@ function splitCanopy(half) {
 function buildTub() {
   const { rear, front, floor, centre } = CABIN;
   const top = x => canopyY(x, wallZ(x)) - 0.003;
-  const cols = 74;
+  const cols = IS_MOBILE ? 32 : 74, rFlat = IS_MOBILE ? 12 : 28, rSill = IS_MOBILE ? 5 : 10, rSide = IS_MOBILE ? 10 : 24, rBulk = IS_MOBILE ? 16 : 36;
   const xs = i => lerp(rear, front, i / (cols - 1));
-  const flat = gridGeometry(cols, 28, (i, j) => [xs(i), floor, wallZ(xs(i)) * j / 27]);
+  const flat = gridGeometry(cols, rFlat, (i, j) => [xs(i), floor, wallZ(xs(i)) * j / (rFlat - 1)]);
   const sillTop = x => Math.min(0.36, top(x) - 0.05);
-  const sill = gridGeometry(cols, 10, (i, j) => [xs(i), lerp(floor, sillTop(xs(i)), j / 9), wallZ(xs(i))]);
-  const side = gridGeometry(cols, 24, (i, j) => [xs(i), lerp(sillTop(xs(i)), top(xs(i)), j / 23), wallZ(xs(i))]);
-  const bulkhead = x => gridGeometry(36, 36, (i, j) => {
-    const z = wallZ(x) * i / 35;
-    return [x, lerp(floor, canopyY(x, z) - 0.003, j / 35), z];
+  const sill = gridGeometry(cols, rSill, (i, j) => [xs(i), lerp(floor, sillTop(xs(i)), j / (rSill - 1)), wallZ(xs(i))]);
+  const side = gridGeometry(cols, rSide, (i, j) => [xs(i), lerp(sillTop(xs(i)), top(xs(i)), j / (rSide - 1)), wallZ(xs(i))]);
+  const bulkhead = x => gridGeometry(rBulk, rBulk, (i, j) => {
+    const z = wallZ(x) * i / (rBulk - 1);
+    return [x, lerp(floor, canopyY(x, z) - 0.003, j / (rBulk - 1)), z];
   });
   const [door, body] = clipGeometry(faceTowards(side, centre), (x, y) => sdPolygon(x, y, DOOR_REGION));
   const parts = {
@@ -1547,7 +1547,7 @@ function buildIntake() {
 
 // ---------------- underbody ----------------
 function buildUnderbody() {
-  const cols = 240, rows = 14;
+  const cols = IS_MOBILE ? 80 : 240, rows = IS_MOBILE ? 6 : 14;
   const xs = [];
   for (let i = 0; i < cols; i++) xs.push(lerp(-2.23, 2.30, i / (cols - 1)));
   return gridGeometry(cols, rows, (i, j) => {
@@ -1596,13 +1596,14 @@ function buildCanard(y0, y1, x0, x1, width) {
 
 // Dark mesh wall, a carbon blade and two vanes inside the front intake.
 function buildMouth() {
-  const wall = gridGeometry(60, 8, (i, j) => {
-    const z = lerp(0, 0.84, i / 59);
+  const mw = IS_MOBILE ? 28 : 60, mb = IS_MOBILE ? 20 : 40;
+  const wall = gridGeometry(mw, IS_MOBILE ? 5 : 8, (i, j) => {
+    const z = lerp(0, 0.84, i / (mw - 1));
     const x = 2.07 - 0.16 * Math.pow(z / 0.84, 2.2);
-    return [x, lerp(0.098, 0.315, j / 7), z];
+    return [x, lerp(0.098, 0.315, j / (IS_MOBILE ? 4 : 7)), z];
   });
-  const blade = sweptSolid(40, i => {
-    const z = lerp(0, 0.80, i / 39);
+  const blade = sweptSolid(mb, i => {
+    const z = lerp(0, 0.80, i / (mb - 1));
     const front = 2.315 - 0.30 * Math.pow(z / 0.80, 2.4);
     const back = 2.05 - 0.14 * Math.pow(z / 0.80, 2.2);
     return [[front, 0.188, z], [back, 0.200, z], [back, 0.190, z], [front, 0.180, z]];
@@ -1621,13 +1622,13 @@ function buildSkirt() {
 
 function buildWing() {
   const loop = [];
-  const N = 20;
+  const N = IS_MOBILE ? 12 : 20, wf = IS_MOBILE ? 30 : 60;
   const yt = s => 0.66 * (0.2969 * Math.sqrt(s) - 0.126 * s - 0.3516 * s * s + 0.2843 * s * s * s - 0.1015 * s * s * s * s);
   for (let k = N; k >= 0; k--) { const s = (1 - Math.cos(Math.PI * k / N)) / 2; loop.push([s, yt(s)]); }
   for (let k = 1; k <= N; k++) { const s = (1 - Math.cos(Math.PI * k / N)) / 2; loop.push([s, -yt(s) * 0.55]); }
   const a = 9 * DEG;
-  const foil = gridGeometry(60, loop.length, (i, j) => {
-    const z = lerp(-0.885, 0.885, i / 59);
+  const foil = gridGeometry(wf, loop.length, (i, j) => {
+    const z = lerp(-0.885, 0.885, i / (wf - 1));
     const q = (z / 0.885) ** 2;
     const chord = 0.27 - 0.045 * q;
     const lx = -1.975 - 0.075 * q, ly = 1.015 - 0.008 * q;
@@ -2116,6 +2117,7 @@ function drawWordmark(g, x, y, width) {
 // Surface of revolution about z through [radius, z] points. A segment faces (dz, -dr);
 // corners sharper than `crease` stay crisp. `face(i)` marks diamond-cut metal.
 function revolve(profile, segments, crease = 35, face = null) {
+  if (IS_MOBILE) segments = Math.max(14, Math.round(segments / 3));
   const seg = [];
   for (let i = 0; i < profile.length - 1; i++) {
     const dr = profile[i + 1][0] - profile[i][0], dz = profile[i + 1][1] - profile[i][1];
@@ -2190,7 +2192,7 @@ function barrelGeometry(axle) {
 
 // Five twin spokes with a concave face and chamfered edges.
 function spokeGeometry(axle, concave) {
-  const W = axle.w, r0 = 0.07, r1 = axle.rim - 0.024, N = 28, cham = 0.0045;
+  const W = axle.w, r0 = 0.07, r1 = axle.rim - 0.024, N = IS_MOBILE ? 14 : 28, cham = 0.0045;
   const parts = [];
   for (let s = 0; s < 5; s++) {
     // 129 degrees leaves a window over both caliper positions
@@ -2275,8 +2277,8 @@ function buildCaliper(axle, angle) {
   shape.absarc(0, 0, Ro, -33 * DEG, 33 * DEG, false);
   shape.absarc(0, 0, Ri, 26 * DEG, -26 * DEG, true);
   const body = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.081, curveSegments: 40, bevelEnabled: true,
-    bevelThickness: 0.008, bevelSize: 0.008, bevelOffset: -0.008, bevelSegments: 4,
+    depth: 0.081, curveSegments: IS_MOBILE ? 16 : 40, bevelEnabled: true,
+    bevelThickness: 0.008, bevelSize: 0.008, bevelOffset: -0.008, bevelSegments: IS_MOBILE ? 2 : 4,
   });
   body.translate(0, 0, -0.057);
   body.rotateZ(angle);
@@ -2762,6 +2764,7 @@ const ringProfile = (r, n = 10) => Array.from({ length: n }, (_, k) => [r * Math
 
 // A thin round cord along a path (piping, wires, light lines).
 function cord(points, radius, { closed = false, sides = 8, step = 0.008 } = {}) {
+  if (IS_MOBILE) { sides = Math.min(sides, 5); step = Math.max(step, 0.024); }
   const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal');
   const segments = Math.max(8, Math.ceil(curve.getLength() / step));
   return new THREE.TubeGeometry(curve, segments, radius, sides, closed);
@@ -2804,6 +2807,7 @@ function onGrid(geo, cols, rows, fi, fj) {
 // surface. `normalAt` gives the surface normal at a point of the path (0..1). The underside
 // is left open: it faces the surface, and (side, tangent, normal) fixes the winding.
 function stitches(points, normalAt, { pitch = 0.0078, length = 0.0056, width = 0.00068, slant = 0.30 } = {}) {
+  if (IS_MOBILE) { pitch = Math.max(pitch, 0.022); length = Math.max(length, 0.014); }
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const n = Math.max(1, Math.floor(curve.getLength() / pitch));
   const pos = [], idx = [];
@@ -2896,24 +2900,24 @@ function buildSeat() {
     return n.x * f[0] + n.y * f[1] < 0 ? n.negate() : n;
   };
   const toCabin = new V3(0.2, 0.7, 0);
+  const rows = IS_MOBILE ? 84 : 230, scols = IS_MOBILE ? 18 : 44, bcols = IS_MOBILE ? 7 : 16;
   const panel = (u0, u1, across) => {
-    const rows = 230;
     return faceTowards(gridGeometry(rows, across, (i, j) => surface(L * i / (rows - 1), lerp(u0, u1, j / (across - 1))).toArray()), toCabin);
   };
   const parts = {
-    centre: panel(-SEAM, SEAM, 44),
-    bolsters: [panel(SEAM, 1, 16), panel(-1, -SEAM, 16)],
+    centre: panel(-SEAM, SEAM, scols),
+    bolsters: [panel(SEAM, 1, bcols), panel(-1, -SEAM, bcols)],
   };
 
   // the carbon shell behind and around the upholstery
-  const sections = [];
-  for (let i = 0; i <= 180; i++) {
-    const sig = L * i / 180;
+  const sections = [], S = IS_MOBILE ? 64 : 180;
+  for (let i = 0; i <= S; i++) {
+    const sig = L * i / S;
     const { p, n } = spine.frame(sig);
     const half = SEAT_HALF(sig), B = SEAT_BOLSTER(sig), deep = SEAT_DEPTH(sig);
     const at = (u, d) => [p[0] + n[0] * d, p[1] + n[1] * d, u * half];
     const ring = [];
-    const N = 32;
+    const N = IS_MOBILE ? 14 : 32;
     for (let k = 0; k <= N; k++) {
       const u = 1 - 2 * k / N;
       ring.push(at(u * 0.985, B * smooth(0.45, 1.0, Math.abs(u)) - deep));
@@ -2948,7 +2952,7 @@ function buildSeat() {
         let sig = k * QUILT;
         for (let it = 0; it < 3; it++) sig = k * QUILT - lean * 1.25 * u * SEAT_HALF(clamp(sig, 0, L));
         if (sig < 0.10 || sig > 0.99) continue;
-        pts.push(onGrid(parts.centre, 230, 44, sig / L * 229, (u + SEAM) / (2 * SEAM) * 43).addScaledVector(normalAt(sig, u), 0.0004));
+        pts.push(onGrid(parts.centre, rows, scols, sig / L * (rows - 1), (u + SEAM) / (2 * SEAM) * (scols - 1)).addScaledVector(normalAt(sig, u), 0.0004));
         at.push([sig, u]);
       }
       if (pts.length < 4) continue;
@@ -3196,12 +3200,13 @@ function rearSpine() {
   const surface = (z, y, lift = 0) => new V3(CABIN.rear + depth(z, y) + lift, y, z);
   const normal = (z, y) => surface(z, y + 0.002).sub(surface(z, y - 0.002))
     .cross(surface(z + 0.002, y).sub(surface(z - 0.002, y))).normalize();
-  const cloth = gridGeometry(40, 60, (i, j) => {
-    const y = lerp(y0, y1, j / 59);
-    return surface(lerp(-1, 1, i / 39) * half(y), y).toArray();
+  const rc = IS_MOBILE ? 18 : 40, rr = IS_MOBILE ? 24 : 60;
+  const cloth = gridGeometry(rc, rr, (i, j) => {
+    const y = lerp(y0, y1, j / (rr - 1));
+    return surface(lerp(-1, 1, i / (rc - 1)) * half(y), y).toArray();
   });
   const parts = [[cloth, MAT.alcantara]];
-  const sewn = ([z, y]) => onGrid(cloth, 40, 60, (z / half(y) + 1) * 19.5, (y - y0) / (y1 - y0) * 59).addScaledVector(normal(z, y), 0.0004);
+  const sewn = ([z, y]) => onGrid(cloth, rc, rr, (z / half(y) + 1) * (rc - 1) / 2, (y - y0) / (y1 - y0) * (rr - 1)).addScaledVector(normal(z, y), 0.0004);
 
   // thread down the valleys of the quilting: the lines z + lean K y = n Q
   for (const lean of [1, -1]) {
@@ -3293,9 +3298,11 @@ function dashFittings() {
   const zones = [[0, 4, 14, MAT.leather], [4, 7, 14, MAT.cognac], [7, 10, 9, MAT.gloss], [10, 12, 9, MAT.carbon],
     [12, 14, 11, MAT.cognac], [14, 16, 9, MAT.alcantara]];
   const arcs = [];
-  for (const [a, b, rows, material] of zones) {
+  const dcols = IS_MOBILE ? 49 : 121, dhalf = (dcols - 1) / 2;
+  for (const [a, b, rOrig, material] of zones) {
+    const rows = IS_MOBILE ? Math.max(4, Math.ceil(rOrig / 2)) : rOrig;
     const dist = j => lerp(d.at(a), d.at(b), j / (rows - 1));
-    add(gridGeometry(121, rows, (i, j) => d.point(dist(j), -1 + i / 60).toArray()), material);
+    add(gridGeometry(dcols, rows, (i, j) => d.point(dist(j), -1 + i / dhalf).toArray()), material);
     for (let j = arcs.length ? 1 : 0; j < rows; j++) arcs.push(dist(j));
   }
   // the ends, seen when a door is up
@@ -4226,12 +4233,13 @@ function doorInsert() {
     const up = surface(x, y + 0.002).sub(surface(x, y - 0.002));
     return up.cross(along).normalize();
   };
-  const cloth = gridGeometry(84, 21, (i, j) => {
-    const x = lerp(x0, x1, i / 83);
-    return surface(x, lerp(lo(x), hi(x), j / 20)).toArray();
+  const dc = IS_MOBILE ? 36 : 84, dr = IS_MOBILE ? 10 : 21;
+  const cloth = gridGeometry(dc, dr, (i, j) => {
+    const x = lerp(x0, x1, i / (dc - 1));
+    return surface(x, lerp(lo(x), hi(x), j / (dr - 1))).toArray();
   });
   parts.push([cloth, MAT.alcantara]);
-  const sewn = ([x, y]) => onGrid(cloth, 84, 21, (x - x0) / (x1 - x0) * 83, (y - lo(x)) / (hi(x) - lo(x)) * 20).addScaledVector(normal(x, y), 0.0004);
+  const sewn = ([x, y]) => onGrid(cloth, dc, dr, (x - x0) / (x1 - x0) * (dc - 1), (y - lo(x)) / (hi(x) - lo(x)) * (dr - 1)).addScaledVector(normal(x, y), 0.0004);
 
   // thread down the valleys of the quilting: the lines x + lean K y = n Q
   for (const lean of [1, -1]) {
@@ -7027,7 +7035,7 @@ function buildCar() {
   });
   const partOf = owner => parts[PART_NAMES.indexOf(owner)] || group;
   // hidden matte cavities can stay coarse; everything that is seen gets fine vertices
-  const add = (geo, mat, parent = group, limit = mat === MAT.matte || mat === MAT.void ? 0.16 : 0.07) => {
+  const add = (geo, mat, parent = group, limit = mat === MAT.matte || mat === MAT.void ? (IS_MOBILE ? 0.32 : 0.16) : (IS_MOBILE ? 0.18 : 0.07)) => {
     const mesh = new THREE.Mesh(prepare(geo, limit), mat);
     parent.add(mesh);
     meshes.push(mesh);
@@ -7736,7 +7744,13 @@ const Settings = (() => {
   const SENSE = ['soft', 'normal', 'sharp'];
   const LINES = ['off', 'brake', 'full'];
   const WEATHERS = ['clear', 'wet', 'rain', 'live'];
-  const PICTURE = {
+  const PICTURE = IS_MOBILE ? {
+    textures: ['auto', 'low', 'high'], aniso: ['auto', 4, 8],
+    aa: ['auto', 0, 2], taa: ['auto', false], sharp: [0, 1, 2],
+    scale: ['auto', 75, 100, 125], shadows: ['auto', 'low', 'high'], scenery: ['auto', 0, 1, 2, 3],
+    ao: ['auto', 0, 1], rays: ['auto', 0, 1], blur: ['auto', 0, 1], bloom: ['auto', 0, 1, 2],
+    fov: [-10, 0, 8, 15], fps: [true, false], clouds: ['auto', 'clear', 'light', 'cumulus', 'broken', 'overcast'],
+  } : {
     textures: ['auto', 'low', 'high', 'ultra'], aniso: ['auto', 4, 8, 16],
     aa: ['auto', 0, 2, 4, 8, 16], taa: ['auto', true, false], sharp: [0, 1, 2],
     scale: ['auto', 75, 100, 125, 150, 175, 200], shadows: ['auto', 'low', 'high', 'ultra'], scenery: ['auto', 0, 1, 2, 3],
@@ -11180,7 +11194,7 @@ ${body}
   const DETAIL = {
     low: { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] },
     high: IS_MOBILE
-      ? { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] }
+      ? { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 256, 0.5] }
       : { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
     ultra: IS_MOBILE
       ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
@@ -11302,7 +11316,7 @@ vec2 waterSlope(vec2 xz, float fp, out float rough) {
 
   // ---- the road ribbon, and the verges out past it with a skirt to the land below ----
   function ribbon(columns) {
-    const M = Math.ceil(Road.LENGTH / 1.5), step = Road.LENGTH / M;
+    const M = Math.ceil(Road.LENGTH / (IS_MOBILE ? 3.5 : 1.5)), step = Road.LENGTH / M;
     const lists = columns === 'road' ? [[-1, -0.5, 0, 0.5, 1]] : [['skirtL', 'L', 'kerbL', -1], [1, 'kerbR', 'R', 'skirtR']];
     const COLS = lists.reduce((n, l) => n + l.length, 0), V = (M + 1) * COLS;
     const pos = new Float32Array(V * 3), nrm = new Float32Array(V * 3), road = new Float32Array(V * 4), edge = new Float32Array(V * 4);
@@ -13502,7 +13516,7 @@ const RoadMirror = (() => {
   // Draws the mirror for the frame `view` is drawing. false: the road has nothing to read.
   function render(renderer, scene, view) {
     const tier = { low: 0, medium: 1, high: 2, ultra: 3 }[Gfx.quality] ?? 2;
-    if (!car || tier < (IS_MOBILE ? 3 : 1) || SHARED.uWet.value < 0.01) return false;
+    if (!car || tier < (IS_MOBILE ? 2 : 1) || SHARED.uWet.value < 0.01) return false;
     const at = car.root.position;
     if (view.position.distanceToSquared(at) > 70 * 70) return false;
     Road.ground(at.x, at.z, hint, ground);
@@ -13526,7 +13540,7 @@ const RoadMirror = (() => {
     uniforms.uMirrorVP.value.multiplyMatrices(lens.projectionMatrix, view.matrixWorldInverse);
 
     const main = renderer.getRenderTarget();
-    const scale = IS_MOBILE ? (tier >= 2 ? 0.35 : 0.25) : (tier >= 2 ? 0.5 : 0.3);
+    const scale = IS_MOBILE ? (tier >= 3 ? 0.35 : 0.28) : (tier >= 2 ? 0.5 : 0.3);
     const w = Math.max(64, Math.round(main.width * scale)), h = Math.max(36, Math.round(main.height * scale));
     if (!target || target.width !== w || target.height !== h) {
       if (target) target.dispose();
@@ -15105,8 +15119,7 @@ void main() {
       const full = list.length;
       mesh.onBeforeRender = () => {
         const q = Gfx.quality;
-        const cap = IS_MOBILE ? 0.65 : 1;
-        mesh.count = Math.floor(full * cap * (q === 'low' ? 0.35 : q === 'medium' ? 0.8 : 1));
+        mesh.count = q === 'low' ? Math.floor(full * 0.35) : q === 'medium' ? Math.floor(full * 0.8) : full;
       };
       group.add(mesh);
       trees += full;
@@ -18646,12 +18659,12 @@ void main() {
 
 const Nature = (() => {
   const BAND = 14;
-  const NEAR = IS_MOBILE ? [55, 78, 98, 128] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
-  const SHRUBS = IS_MOBILE ? [55, 78, 105, 140] : [90, 140, 200, 280];        // how far bushes are drawn
-  const GRASS = IS_MOBILE ? [24, 34, 44, 58] : [36, 55, 70, 90];            // how far grass reaches
-  const GRASS_MOST = IS_MOBILE ? 64 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
+  const NEAR = IS_MOBILE ? [65, 92, 118, 150] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
+  const SHRUBS = IS_MOBILE ? [65, 95, 130, 175] : [90, 140, 200, 280];        // how far bushes are drawn
+  const GRASS = IS_MOBILE ? [28, 42, 54, 70] : [36, 55, 70, 90];            // how far grass reaches
+  const GRASS_MOST = IS_MOBILE ? 76 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
   // within this a plant shows every leaf; past it (and everywhere on low) only its main body
-  const DETAIL = IS_MOBILE ? { low: 0, medium: 18, high: 28, ultra: 44 } : { low: 0, medium: 30, high: 48, ultra: 80 };
+  const DETAIL = IS_MOBILE ? { low: 0, medium: 22, high: 34, ultra: 54 } : { low: 0, medium: 30, high: 48, ultra: 80 };
   const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const hsl = (h, s, l) => `hsl(${h.toFixed(0)}, ${s.toFixed(0)}%, ${l.toFixed(0)}%)`;
   const hash = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
@@ -19519,7 +19532,6 @@ vec3 treeAlbedo(vec2 uv, vec2 data, vec3 at) {
 
   // trees and bushes: one shader. aInst: kept where the screen's dither is in [x, y), tint,
   // brightness
-  const IS_PHONE_FOLIAGE = IS_MOBILE;
   const meshMaterial = atlas => SceneryKit.material(/* glsl */`
 attribute vec4 aData;
 attribute vec4 aInst;
@@ -19556,7 +19568,7 @@ varying vec2 vData;
 varying vec4 vInst;
 ` + TREE_COLOUR + /* glsl */`
 void main() {
-  ${IS_PHONE_FOLIAGE ? 'if (0.5 < vInst.x || 0.5 >= vInst.y) discard;' : 'float pick = ign(gl_FragCoord.xy);\n  if (pick < vInst.x || pick >= vInst.y) discard;'}
+  ${IS_MOBILE ? 'if (0.5 < vInst.x || 0.5 >= vInst.y) discard;' : 'float pick = ign(gl_FragCoord.xy);\n  if (pick < vInst.x || pick >= vInst.y) discard;'}
   vec3 V = normalize(cameraPosition - vPos);
   // a leaf card seen almost edge-on shows as a spike: leave it out
   float flatness = abs(dot(normalize(cross(dFdx(vPos), dFdy(vPos))), V));
@@ -19724,7 +19736,7 @@ void main() {
   vec4 c = texture(tColour, vUv);
   float cover = coverage(vUv * vec2(${(PIC_W * N).toFixed(1)}, ${PIC_H.toFixed(1)}), c.a);
   vec4 f = texture(tFacing, vUv);
-  ${IS_PHONE_FOLIAGE ? 'if (vInst.x < 0.5 || cover < 0.5) discard;' : 'if (ign(gl_FragCoord.xy) >= vInst.x || cover < 0.5) discard;'}
+  ${IS_MOBILE ? 'if (vInst.x < 0.5 || cover < 0.5) discard;' : 'if (ign(gl_FragCoord.xy) >= vInst.x || cover < 0.5) discard;'}
   vec3 n = f.xyz * 2.0 - 1.0;
   vec3 N = normalize(vRight * n.x * vInst.z + vec3(0.0, n.y, 0.0) + vN * n.z);
   vec3 albedo = c.rgb * c.rgb * autumn(vInst.y) * (0.8 + 0.4 * vInst.w);
@@ -20368,7 +20380,7 @@ void main() {
         bushFar = SceneryKit.reach(SHRUBS);
         close.update(camera);
         shrubs.update(camera);
-        tufts.update(camera, Math.min(GRASS_MOST, SceneryKit.reach(GRASS) * (IS_PHONE_FOLIAGE ? 0.65 : 1)));
+        tufts.update(camera, Math.min(GRASS_MOST, SceneryKit.reach(GRASS)));
         SceneryKit.cull(camera);
       },
     };
@@ -30058,7 +30070,7 @@ const Cars = (() => {
     wheels.sort((a, b) => (b.front - a.front) || (b.side - a.side));
 
     const leaves = split.groups.flatMap(g => g.children);
-    for (const mesh of [...body, ...leaves, ...wheels.flatMap(w => w.meshes), ...inner.children]) if (solid(mesh)) Shadows.cast(mesh, null, true);
+    for (const mesh of [...body, ...leaves, ...wheels.flatMap(w => w.meshes), ...(IS_MOBILE ? [] : inner.children)]) if (solid(mesh)) Shadows.cast(mesh, null, true);
 
     return {
       root, wheels, interior, pivot, axis,
@@ -37901,7 +37913,16 @@ const UI = (() => {
   // for the effects whose stronger step cannot be told apart on screen
   const SWITCH = [['auto', 'Авто'], [0, 'Выкл'], [1, 'Вкл']];
   // the whole picture in one choice: [id, name, whom it is for, load on the graphics card, what it holds]
-  const PROFILES = [
+  const PROFILES = IS_MOBILE ? [
+    ['low', '60 FPS', 'Макс. плавность', 1,
+      'Чёткий 1.35× рендер без динамических теней и тяжёлых эффектов. Для стабильных 60 FPS на любом iPhone.'],
+    ['medium', 'Баланс', 'Оптимум iPhone', 2,
+      'Чёткий 1.6× рендер, динамические тени от авто и блики. Отличный баланс графики и скорости.'],
+    ['high', 'Высокое', 'Рекомендуемый', 3,
+      'Retina 1.8×, сглаживание краёв, тени, живые отражения в лужах и полная прорисовка трассы.'],
+    ['ultra', 'Максимум', 'Для Pro-моделей', 4,
+      'Retina 2.0×, мягкое затенение в щелях (AO), лучи света и максимальная дальность.'],
+  ] : [
     ['low', 'Низкий', 'Слабые ПК и телефоны', 1,
       'Самая лёгкая картинка: кадр мельче экрана, без сглаживания, близкая прорисовка, простые тени и эффекты. Для встроенной графики.'],
     ['medium', 'Средний', 'Ноутбуки', 2,
@@ -37913,8 +37934,12 @@ const UI = (() => {
   ];
   const ROWS = [
     ['Экран', [
-      ['scale', 'Масштаб рендера', [['auto', 'Авто'], [75, '75%'], [100, '100%'], [125, '125%'], [150, '150%'], [175, '175%'], [200, '200%']],
-        'Кадр рисуется крупнее экрана и уменьшается: самая заметная прибавка чёткости. 200% — вчетверо больше точек.', 4],
+      ['scale', 'Масштаб рендера', IS_MOBILE
+        ? [['auto', 'Авто'], [75, '75%'], [100, '100%'], [125, '125%']]
+        : [['auto', 'Авто'], [75, '75%'], [100, '100%'], [125, '125%'], [150, '150%'], [175, '175%'], [200, '200%']],
+        IS_MOBILE
+          ? 'Базовое разрешение под Retina iPhone (100% = 1.75×, 125% = 2.0× без мыла и перегруза памяти).'
+          : 'Кадр рисуется крупнее экрана и уменьшается: самая заметная прибавка чёткости. 200% — вчетверо больше точек.', 4],
       ['sharp', 'Резкость', [[0, 'Мягкая'], [1, 'Обычная'], [2, 'Высокая']], 'Насколько подчёркнуты мелкие детали.', 0],
       ['fov', 'Угол обзора', [[-10, 'Узкий'], [0, 'Обычный'], [8, 'Широкий'], [15, 'Шире']], 'Сколько видно по сторонам из-за машины и из салона.', 0],
       ['fps', 'Счётчик кадров', [[false, 'Выкл'], [true, 'Вкл']], 'Кадры в секунду и настоящее разрешение кадра.', 0],
@@ -37923,17 +37948,27 @@ const UI = (() => {
         'Вид неба. Чем плотнее облака, тем мягче солнце и тени.', 1],
     ]],
     ['Детализация', [
-      ['aa', 'Сглаживание', [['auto', 'Авто'], [0, 'Выкл'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']],
-        'Убирает «лесенку» на кромках. 16× даёт самую чистую и самую тяжёлую картинку.', 4],
-      ['taa', 'Защита от мерцания', [['auto', 'Авто'], [true, 'Вкл'], [false, 'Выкл']],
-        'Сглаживание во времени: ограждения, разметка и блики перестают мерцать.', 1],
+      ['aa', 'Сглаживание', IS_MOBILE
+        ? [['auto', 'Авто'], [0, 'Выкл'], [2, 'Сглаж. краёв']]
+        : [['auto', 'Авто'], [0, 'Выкл'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']],
+        IS_MOBILE
+          ? 'Лёгкое сглаживание контуров без тяжёлого MSAA, сохраняет чёткость и FPS на iPhone.'
+          : 'Убирает «лесенку» на кромках. 16× даёт самую чистую и самую тяжёлую картинку.', 4],
+      ...(IS_MOBILE ? [] : [['taa', 'Защита от мерцания', [['auto', 'Авто'], [true, 'Вкл'], [false, 'Выкл']],
+        'Сглаживание во времени: ограждения, разметка и блики перестают мерцать.', 1]]),
       ['scenery', 'Дальность прорисовки', [['auto', 'Авто'], [0, 'Близко'], [1, 'Средне'], [2, 'Далеко'], [3, 'Максимум']],
         'До какого расстояния рисуются настоящие деревья, трава, кусты, ограждения и подробные машины. Горы и небо видны всегда.', 3],
-      ['textures', 'Качество текстур', [['auto', 'Авто'], ['low', 'Низкое'], ['high', 'Высокое'], ['ultra', 'Ультра']],
-        'Подробность асфальта, земли и камня. «Ультра» вдвое чётче и готовится пару секунд.', 1],
-      ['aniso', 'Анизотропная фильтрация', [['auto', 'Авто'], [4, '4×'], [8, '8×'], [16, '16×']],
+      ['textures', 'Качество текстур', IS_MOBILE
+        ? [['auto', 'Авто'], ['low', 'Обычное'], ['high', 'Высокое']]
+        : [['auto', 'Авто'], ['low', 'Низкое'], ['high', 'Высокое'], ['ultra', 'Ультра']],
+        'Подробность асфальта, земли и камня.', 1],
+      ['aniso', 'Анизотропная фильтрация', IS_MOBILE
+        ? [['auto', 'Авто'], [4, '4×'], [8, '8×']]
+        : [['auto', 'Авто'], [4, '4×'], [8, '8×'], [16, '16×']],
         'Чёткость дороги и стен под острым углом. Видеокарту почти не нагружает.', 1],
-      ['shadows', 'Качество теней', [['auto', 'Авто'], ['low', 'Низкое'], ['high', 'Высокое'], ['ultra', 'Ультра']],
+      ['shadows', 'Качество теней', IS_MOBILE
+        ? [['auto', 'Авто'], ['low', 'Обычное'], ['high', 'Высокое']]
+        : [['auto', 'Авто'], ['low', 'Низкое'], ['high', 'Высокое'], ['ultra', 'Ультра']],
         'Чёткость и дальность теней от солнца.', 2],
     ]],
     ['Эффекты', [
@@ -38033,6 +38068,7 @@ const UI = (() => {
     const b = button({ 'data-nav': '', ...attrs }, onClick, ...children);
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') select(b); });
     b.addEventListener('focus', () => select(b, true));
+    b.addEventListener('click', () => select(b, true));
     return b;
   }
 
@@ -40122,8 +40158,7 @@ void main() {
   let flat = null, settled = [], turn = 0, grid = 1, samples = 0;
   // what a finer scene may take: texels, and samples in all. Beyond that it is drawn less fine
   // (eight samples a texel become four first), and `drawn` says what came of it.
-  const IS_PHONE = IS_MOBILE;
-  const FINEST = IS_PHONE ? 1.1e6 : 16e6, MOST = IS_PHONE ? 2.2e6 : 48e6;
+  const FINEST = IS_MOBILE ? 1.45e6 : 16e6, MOST = IS_MOBILE ? 2.9e6 : 48e6;
   let depth = null, lightA = null, lightB = null, airA = null, airB = null, dof = null, dofB = null, film = null;
   const half = () => ({ type: THREE.HalfFloatType, depthBuffer: false });
   const exact = () => ({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -40135,14 +40170,18 @@ void main() {
   }
 
   function resize(w, h) {
+    if (IS_MOBILE && w * h > FINEST) {
+      const k = Math.sqrt(FINEST / (w * h));
+      w = Math.max(1, Math.round(w * k));
+      h = Math.max(1, Math.round(h * k));
+    }
     if (w === width && h === height && !stale) return;
     width = w;
     height = h;
     stale = false;
     for (const t of [scene, flat, past, depth, lightA, lightB, airA, airB, dof, dofB, film, ...chain, ...rays, ...settled]) t && t.dispose();
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
-    const pW = IS_PHONE ? qw : hw, pH = IS_PHONE ? qh : hh;
-    past = new THREE.WebGLRenderTarget(pW, pH, { type: THREE.HalfFloatType, depthBuffer: false });
+    past = new THREE.WebGLRenderTarget(IS_MOBILE ? qw : hw, IS_MOBILE ? qh : hh, { type: THREE.HalfFloatType, depthBuffer: false });
     SHARED.uPrevValid.value = 0;
     SHARED.uPrevScene.value = WHITE_TEXEL;
     // the scene finer than the picture (a render scale above 100 %, or 16 samples a pixel as
@@ -40150,19 +40189,14 @@ void main() {
     const area = Math.max(1, w * h), side = level.limit || 8192;
     const fits = (g, n) => area * g * g <= FINEST && area * g * g * Math.max(n, 1) <= MOST;
     grid = level.grid > 1 ? level.grid : 1;
-    samples = IS_PHONE ? 0 : (level.samples || 0);
-    if (IS_PHONE && area > 1.1e6) {
-      const k = Math.sqrt(1.1e6 / area);
-      w = Math.max(64, Math.round(w * k));
-      h = Math.max(64, Math.round(h * k));
-    }
+    samples = IS_MOBILE ? 0 : (level.samples || 0);
     if (grid > 1 && samples > 4 && !fits(grid, samples)) samples = 4;
     if (grid > 1 && !fits(grid, samples)) grid = Math.min(Math.sqrt(FINEST / area), Math.sqrt(MOST / (area * Math.max(samples, 1))));
     grid = Math.max(1, Math.min(grid, side / w, side / h));
     if (grid < 1.1) grid = 1;
     // a canvas so large that the finer scene came out with fewer samples a pixel than the card's
     // own samples give alone: those alone, then
-    const alone = IS_PHONE ? 0 : (level.plain || level.samples || 0);
+    const alone = IS_MOBILE ? 0 : (level.plain || level.samples || 0);
     if (level.grid > 1 && grid * grid * Math.max(samples, 1) < alone) {
       grid = 1;
       samples = alone;
@@ -40172,9 +40206,8 @@ void main() {
     settled = level.taa ? [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, half())) : [];   // a photograph makes its own when it is first taken
     settledOk = false;
     chain = [];
-    const chainFrom = IS_PHONE ? 2 : 1, chainTo = IS_PHONE ? 4 : 6;
-    for (let i = chainFrom; i <= chainTo; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
-    rays = (!IS_PHONE || on(level.shafts)) ? [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, half())) : [];
+    for (let i = IS_MOBILE ? 2 : 1; i <= (IS_MOBILE ? 5 : 6); i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
+    rays = (!IS_MOBILE || on(level.shafts)) ? [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, half())) : [];
     depth = lightA = lightB = airA = airB = null;
     if (lit(level)) {
       depth = new THREE.WebGLRenderTarget(hw, hh, exact());
@@ -40185,8 +40218,8 @@ void main() {
         airB = new THREE.WebGLRenderTarget(qw, qh, exact());
       }
     }
-    dof = IS_PHONE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
-    dofB = IS_PHONE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
+    dof = IS_MOBILE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
+    dofB = IS_MOBILE ? null : new THREE.WebGLRenderTarget(hw, hh, half());
     film = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
     VIEW.uHalf.value.set(hw, hh);
     // only what the shaders themselves are built from: a change of size or samples compiles nothing
@@ -40377,7 +40410,7 @@ void main() {
     // shafts only when the sun is somewhere ahead of the lens
     const sun = SHARED.uSunDir.value;
     const facing = smooth(0.35, 0.85, ahead.dot(sun));
-    if (facing > 0.001 && on(level.shafts)) {
+    if (rays.length && facing > 0.001 && on(level.shafts)) {
       sunPoint.copy(sun).multiplyScalar(1000).add(eye).project(camera);
       const x = sunPoint.x * 0.5 + 0.5, y = sunPoint.y * 0.5 + 0.5;
       mask.uniforms.tSrc.value = sceneNow;
@@ -40484,10 +40517,10 @@ void main() {
 
     // ---- develop ----
     D.tScene.value = sceneNow;
-    D.tBloom.value = chain[0] ? chain[0].texture : WHITE_TEXEL;
-    D.tShafts.value = rays[0] ? rays[0].texture : WHITE_TEXEL;
+    D.tBloom.value = chain.length ? chain[0].texture : WHITE_TEXEL;
+    D.tShafts.value = rays.length ? rays[0].texture : WHITE_TEXEL;
     D.tDof.value = dof ? dof.texture : WHITE_TEXEL;
-    D.uShafts.value = on(level.shafts) && rays[0] ? facing * tune.shafts : 0;
+    D.uShafts.value = (rays.length && on(level.shafts)) ? facing * tune.shafts : 0;
     D.uBloom.value = tune.bloom * glow;
     // the eye closes down a little when it looks into the sun
     D.uExposure.value = tune.exposure * (1 - 0.12 * facing) * Math.pow(2, fx.exposure || 0) * (1 + (eyeGain - 1) * tune.eye);
@@ -40502,7 +40535,7 @@ void main() {
     if (fx.tint) D.uTint.value.fromArray(fx.tint);
     else D.uTint.value.set(1, 1, 1);
     D.uShow.value = tune.show;
-    const skipPrint = IS_PHONE && !mode && !level.edge && !(fx.grain > 0) && (fx.fade === undefined || fx.fade >= 0.999);
+    const skipPrint = !mode && !level.edge && level.sharp === 0 && !(fx.grain > 0) && (fx.fade === undefined || fx.fade >= 0.999);
     pass(renderer, M.develop, skipPrint ? null : film);
 
     // ---- the picture over time ----
@@ -40563,20 +40596,17 @@ const Gfx = (() => {
   // gathered from many frames.
   // samples, taa and the sharpening are what a level gives while the player's own choice
   // (see options) says 'auto'.
-  const IS_PHONE = IS_MOBILE;
-  const DESKTOP_LEVELS = {
+  const LEVELS = IS_MOBILE ? {
+    low: { scale: r => Math.min(r, 1.35), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 0, dof: 8, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 1.60), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 10, heat: 0, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 1.85), samples: 0, ao: 0, contact: 0, air: 0, blur: 6, edge: 6, dof: 12, heat: 1, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.05), samples: 0, ao: 4, contact: 0, air: 0, blur: 8, edge: 8, dof: 16, heat: 1, taa: false, still: 1 },
+  } : {
     low: { scale: r => Math.min(r, 1) * 0.75, samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 0, taa: false, still: 0 },
     medium: { scale: r => Math.min(r, 1.25), samples: 2, ao: 4, contact: 0, air: 0, blur: 6, edge: 6, dof: 16, heat: 1, taa: false, still: 1 },
     high: { scale: r => Math.min(r, 1.5), samples: 4, ao: 6, contact: 8, air: 12, blur: 8, edge: 8, dof: 24, heat: 1, taa: true, still: 1 },
     ultra: { scale: r => Math.min(Math.max(r, 1), 2), samples: 4, ao: 9, contact: 12, air: 20, blur: 12, edge: 10, dof: 32, heat: 1, taa: true, still: 1 },
   };
-  const PHONE_LEVELS = {
-    low: { scale: r => Math.min(r, 1.25), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 0, heat: 0, taa: false, still: 0 },
-    medium: { scale: r => Math.min(r, 1.5), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 8, heat: 0, taa: false, still: 1 },
-    high: { scale: r => Math.min(r, 1.75), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 10, heat: 0, taa: false, still: 1 },
-    ultra: { scale: r => Math.min(r, 2.0), samples: 0, ao: 4, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 1, taa: false, still: 1 },
-  };
-  const LEVELS = IS_PHONE ? PHONE_LEVELS : DESKTOP_LEVELS;
   let quality = 'high';
 
   // ---- the player's own choices on top of the level ----
@@ -40597,8 +40627,11 @@ const Gfx = (() => {
   //   bloom  0 off | 1 normal | 2 strong
   const STEPS3 = ['auto', 0, 1, 2];
   const ALLOWED = {
-    aa: ['auto', 0, 2, 4, 8, 16], taa: ['auto', true, false], sharp: [0, 1, 2],
-    scale: ['auto', 75, 100, 125, 150, 175, 200], ao: STEPS3, rays: STEPS3, blur: STEPS3, bloom: STEPS3,
+    aa: IS_MOBILE ? ['auto', 0, 2] : ['auto', 0, 2, 4, 8, 16],
+    taa: IS_MOBILE ? ['auto', false] : ['auto', true, false],
+    sharp: [0, 1, 2],
+    scale: IS_MOBILE ? ['auto', 75, 100, 125] : ['auto', 75, 100, 125, 150, 175, 200],
+    ao: STEPS3, rays: STEPS3, blur: STEPS3, bloom: STEPS3,
   };
   const chosen = { aa: 'auto', taa: 'auto', sharp: 1, scale: 'auto', ao: 'auto', rays: 'auto', blur: 'auto', bloom: 'auto' };
   let most = 0, widest = 0;                        // samples the card can take, and its largest picture (0: not asked yet)
@@ -40617,24 +40650,26 @@ const Gfx = (() => {
     const base = LEVELS[quality], out = { ...base };
     delete out.scale;
     const cap = learn() || 4;
-    const fine = chosen.scale === 'auto' ? 1 : (IS_PHONE ? Math.min(Math.max(chosen.scale, 100), 115) : Math.max(chosen.scale, 100)) / 100;
-    const aa = chosen.aa === 'auto' ? base.samples : (IS_PHONE ? 0 : chosen.aa);
+    const fine = chosen.scale === 'auto' ? 1 : Math.min(Math.max(chosen.scale, 100) / 100, IS_MOBILE ? 1.25 : 2);
+    const aa = IS_MOBILE ? 0 : (chosen.aa === 'auto' ? base.samples : chosen.aa);
     out.grid = fine;
     out.samples = Math.min(aa, cap);
-    if (!IS_PHONE && aa === 16) {
+    if (aa === 16) {
       // never less than eight samples a texel of the same scene would be
       out.grid = Math.max(fine, 2);
       out.samples = Math.min(out.grid * out.grid * 4 >= fine * fine * 8 ? 4 : 8, cap);
       out.plain = Math.min(8, cap);                // what it falls back to where the finer scene cannot be afforded
     }
     out.limit = widest || 8192;
-    if (chosen.aa === 0) out.edge = 0;
-    out.taa = IS_PHONE ? false : (chosen.taa === 'auto' ? !!base.taa : chosen.taa);
+    if (IS_MOBILE) out.edge = chosen.aa === 0 ? 0 : (chosen.aa === 2 ? Math.max(base.edge, 6) : base.edge);
+    else if (chosen.aa === 0) out.edge = 0;
+    out.taa = IS_MOBILE ? false : (chosen.taa === 'auto' ? !!base.taa : chosen.taa);
     out.still = base.still || out.taa ? 1 : 0;
     out.sharp = chosen.sharp;
-    if (chosen.ao !== 'auto') [out.ao, out.contact] = IS_PHONE ? [[0, 0], [4, 0], [6, 0]][chosen.ao] : [[0, 0], [6, 8], [12, 16]][chosen.ao];
-    out.shafts = chosen.rays === 0 ? 0 : (IS_PHONE && chosen.rays === 'auto' && quality !== 'ultra' ? 0 : 1);
-    if (chosen.rays !== 'auto') out.air = IS_PHONE ? [0, 0, 8][chosen.rays] : [0, 12, 24][chosen.rays];
+    if (chosen.ao !== 'auto') [out.ao, out.contact] = IS_MOBILE ? [[0, 0], [4, 0], [6, 0]][chosen.ao] : [[0, 0], [6, 8], [12, 16]][chosen.ao];
+    out.shafts = IS_MOBILE ? (chosen.rays === 'auto' ? (quality === 'ultra' ? 1 : 0) : (chosen.rays === 0 ? 0 : 1)) : (chosen.rays === 0 ? 0 : 1);
+    if (IS_MOBILE) out.air = 0;
+    else if (chosen.rays !== 'auto') out.air = [0, 12, 24][chosen.rays];
     if (chosen.blur !== 'auto') out.blur = [0, 8, 12][chosen.blur];
     out.blurGain = chosen.blur === 2 ? 1.5 : 1;
     out.bloom = chosen.bloom === 'auto' ? 1 : [0, 1, 1.8][chosen.bloom];
@@ -40675,9 +40710,9 @@ const Gfx = (() => {
     learn(renderer);
     const ratio = window.devicePixelRatio || 1;
     const pixels = (window.innerWidth || 1280) * (window.innerHeight || 720) * ratio * ratio;
-    const phone = IS_MOBILE;
+    const phone = IS_MOBILE || ((navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820);
     if (/swiftshader|llvmpipe|software|basic render/i.test(chip)) return 'low';
-    if (phone) return /Apple|Adreno \(TM\) 7[3-9]\d|Adreno \(TM\) 8|Immortalis|Xclipse 9/i.test(chip) || !chip ? 'high' : 'medium';
+    if (phone) return /Apple|^$|Adreno \(TM\) 7[3-9]\d|Adreno \(TM\) 8|Immortalis|Xclipse 9/i.test(chip) ? 'high' : 'medium';
     // desktop and laptop cards with room to spare
     if (/RTX\s*(20[78]0|30[6-9]0|40[6-9]0|50[6-9]0)|RX\s*(68|69|7[7-9]|90)\d0|Apple M\d+ (Max|Ultra)/i.test(chip)) return pixels > 3.2e6 ? 'high' : 'ultra';
     if (/RTX|GTX\s*(10[6-8]0|16[5-6]0)|RX\s*(5[6-9]|6[6-7]|76)\d0|Arc\(?TM\)?\s*[AB][57]|Apple M\d+ Pro/i.test(chip)) return pixels > 4.5e6 ? 'medium' : 'high';
@@ -40693,9 +40728,8 @@ const Gfx = (() => {
   // the canvas's pixels against CSS pixels: the level's own idea, or the player's per cent of
   // the device's pixels (what goes beyond 100 is drawn inside, see options)
   function pixelRatio(device) {
-    if (chosen.scale === 'auto') return LEVELS[quality].scale(device);
-    const maxRatio = IS_PHONE ? Math.min(device, 2.5) : device;
-    return maxRatio * Math.min(chosen.scale, 100) / 100;
+    const base = IS_MOBILE ? Math.min(device, 1.75) : device;
+    return chosen.scale === 'auto' ? LEVELS[quality].scale(device) : base * Math.min(chosen.scale, 100) / 100;
   }
   function resize(width, height) {
     Post.resize(width, height);
@@ -41331,10 +41365,7 @@ function tick(now) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  if (document.hidden) {
-    last = now;
-    return;
-  }
+  if (document.hidden) return;
   tick(now);
   if (game.ready) counter(now);
 }

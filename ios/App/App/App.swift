@@ -16,7 +16,7 @@ final class UmbraContainerViewController: UIViewController {
     private var activeObserver: NSObjectProtocol?
 
     override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { true }
+    override var prefersHomeIndicatorAutoHidden: Bool { false }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
     override var childForStatusBarHidden: UIViewController? { nil }
     override var childForHomeIndicatorAutoHidden: UIViewController? { nil }
