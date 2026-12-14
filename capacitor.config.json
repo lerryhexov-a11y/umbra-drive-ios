@@ -1,0 +1,11 @@
+{
+  "appId": "com.umbra.drive",
+  "appName": "UMBRA Drive",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "backgroundColor": "#07080c"
+  }
+}
