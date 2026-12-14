@@ -450,6 +450,7 @@
 <script type="module">
 import * as THREE from './vendor/three/three.module.js';
 // ===== 00_core.js =====
+const IS_MOBILE = !!(window.Capacitor?.isNativePlatform?.() || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || ((navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820));
 const V2 = THREE.Vector2, V3 = THREE.Vector3, V4 = THREE.Vector4;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -11176,13 +11177,12 @@ ${body}
   const TIER = { uTier: { value: 2 } };
 
   // ---- our own textures, made once, and again if the player asks for finer or coarser ones ----
-  const IS_PHONE_TEX = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
   const DETAIL = {
     low: { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] },
-    high: IS_PHONE_TEX
-      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
+    high: IS_MOBILE
+      ? { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] }
       : { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
-    ultra: IS_PHONE_TEX
+    ultra: IS_MOBILE
       ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
       : { asphalt: 2048, cracks: 2048, soil: 1024, atlas: [] },
   };
@@ -12714,8 +12714,7 @@ void main() {
   // The baked light the shaders read: mountains and trees in the way of the low sun.
   function bakeSun(trees) {
     const sun = SHARED.uSunDir.value;
-    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-    const map = Terrain.sunMap([sun.x, sun.y, sun.z], trees, isPhone ? 1024 : 2048);
+    const map = Terrain.sunMap([sun.x, sun.y, sun.z], trees, IS_MOBILE ? 1024 : 2048);
     const texture = new THREE.DataTexture(map.data, map.width, map.height);
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -13503,7 +13502,7 @@ const RoadMirror = (() => {
   // Draws the mirror for the frame `view` is drawing. false: the road has nothing to read.
   function render(renderer, scene, view) {
     const tier = { low: 0, medium: 1, high: 2, ultra: 3 }[Gfx.quality] ?? 2;
-    if (!car || tier < 1 || SHARED.uWet.value < 0.01) return false;
+    if (!car || tier < (IS_MOBILE ? 3 : 1) || SHARED.uWet.value < 0.01) return false;
     const at = car.root.position;
     if (view.position.distanceToSquared(at) > 70 * 70) return false;
     Road.ground(at.x, at.z, hint, ground);
@@ -13527,8 +13526,7 @@ const RoadMirror = (() => {
     uniforms.uMirrorVP.value.multiplyMatrices(lens.projectionMatrix, view.matrixWorldInverse);
 
     const main = renderer.getRenderTarget();
-    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-    const scale = isPhone ? (tier >= 2 ? 0.35 : 0.25) : (tier >= 2 ? 0.5 : 0.3);
+    const scale = IS_MOBILE ? (tier >= 2 ? 0.35 : 0.25) : (tier >= 2 ? 0.5 : 0.3);
     const w = Math.max(64, Math.round(main.width * scale)), h = Math.max(36, Math.round(main.height * scale));
     if (!target || target.width !== w || target.height !== h) {
       if (target) target.dispose();
@@ -15038,8 +15036,7 @@ void main() {
   function build(scene, renderer) {
     const quality = Gfx.quality;
     const sun = SHARED.uSunDir.value;
-    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-    const land = Massif.build([sun.x, sun.y, sun.z], isPhone || quality === 'low' || quality === 'medium' ? 1150 : 2300);
+    const land = Massif.build([sun.x, sun.y, sun.z], IS_MOBILE || quality === 'low' || quality === 'medium' ? 1150 : 2300);
     const tFarNoise = noiseMap();
     const uniforms = {
       ...SHARED,
@@ -15108,7 +15105,7 @@ void main() {
       const full = list.length;
       mesh.onBeforeRender = () => {
         const q = Gfx.quality;
-        const cap = isPhone ? 0.65 : 1;
+        const cap = IS_MOBILE ? 0.65 : 1;
         mesh.count = Math.floor(full * cap * (q === 'low' ? 0.35 : q === 'medium' ? 0.8 : 1));
       };
       group.add(mesh);
@@ -15698,7 +15695,7 @@ void main() { gl_FragColor = vec4(skyColor(normalize(vDir)), 30000.0); }`,
 // texel) and a wide one for the roadside. Farther off the shading is baked (terrain).
 
 const Shadows = (() => {
-  const SIZE = ((navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820) ? 1024 : 2048;
+  const SIZE = IS_MOBILE ? 1024 : 2048;
   const make = half => {
     const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.UnsignedIntType);
     depth.compareFunction = THREE.LessEqualCompare;
@@ -15751,9 +15748,13 @@ const Shadows = (() => {
     matrix.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
   }
 
+  let shadowTick = 0;
   function render(renderer, scene, focusNear, focusWide) {
+    if (IS_MOBILE && Gfx.quality === 'low') return;
     aim(near, SHARED.uShadowA.value, focusNear);
-    aim(wide, SHARED.uShadowB.value, focusWide);
+    const doWide = !IS_MOBILE || (Gfx.quality === 'ultra' ? (shadowTick & 1) === 0 : Gfx.quality === 'high' ? (shadowTick & 3) === 0 : (shadowTick % 6) === 0);
+    shadowTick++;
+    if (doWide) aim(wide, SHARED.uShadowB.value, focusWide);
     // the maps must not be read while they are drawn
     const a = SHARED.tShadowA.value, b = SHARED.tShadowB.value;
     SHARED.tShadowA.value = SHARED.tShadowB.value = null;
@@ -15762,7 +15763,7 @@ const Shadows = (() => {
       kept.push(mesh.material);
       mesh.material = mesh.userData.depth;
     }
-    for (const cascade of [near, wide]) {
+    for (const cascade of (doWide ? [near, wide] : [near])) {
       renderer.setRenderTarget(cascade.target);
       renderer.render(scene, cascade.camera);
     }
@@ -19518,6 +19519,7 @@ vec3 treeAlbedo(vec2 uv, vec2 data, vec3 at) {
 
   // trees and bushes: one shader. aInst: kept where the screen's dither is in [x, y), tint,
   // brightness
+  const IS_PHONE_FOLIAGE = IS_MOBILE;
   const meshMaterial = atlas => SceneryKit.material(/* glsl */`
 attribute vec4 aData;
 attribute vec4 aInst;
@@ -19554,8 +19556,7 @@ varying vec2 vData;
 varying vec4 vInst;
 ` + TREE_COLOUR + /* glsl */`
 void main() {
-  float pick = ign(gl_FragCoord.xy);
-  if (pick < vInst.x || pick >= vInst.y) discard;
+  ${IS_PHONE_FOLIAGE ? 'if (0.5 < vInst.x || 0.5 >= vInst.y) discard;' : 'float pick = ign(gl_FragCoord.xy);\n  if (pick < vInst.x || pick >= vInst.y) discard;'}
   vec3 V = normalize(cameraPosition - vPos);
   // a leaf card seen almost edge-on shows as a spike: leave it out
   float flatness = abs(dot(normalize(cross(dFdx(vPos), dFdy(vPos))), V));
@@ -19723,7 +19724,7 @@ void main() {
   vec4 c = texture(tColour, vUv);
   float cover = coverage(vUv * vec2(${(PIC_W * N).toFixed(1)}, ${PIC_H.toFixed(1)}), c.a);
   vec4 f = texture(tFacing, vUv);
-  if (ign(gl_FragCoord.xy) >= vInst.x || cover < 0.5) discard;
+  ${IS_PHONE_FOLIAGE ? 'if (vInst.x < 0.5 || cover < 0.5) discard;' : 'if (ign(gl_FragCoord.xy) >= vInst.x || cover < 0.5) discard;'}
   vec3 n = f.xyz * 2.0 - 1.0;
   vec3 N = normalize(vRight * n.x * vInst.z + vec3(0.0, n.y, 0.0) + vN * n.z);
   vec3 albedo = c.rgb * c.rgb * autumn(vInst.y) * (0.8 + 0.4 * vInst.w);
@@ -20367,7 +20368,7 @@ void main() {
         bushFar = SceneryKit.reach(SHRUBS);
         close.update(camera);
         shrubs.update(camera);
-        tufts.update(camera, Math.min(GRASS_MOST, SceneryKit.reach(GRASS)));
+        tufts.update(camera, Math.min(GRASS_MOST, SceneryKit.reach(GRASS) * (IS_PHONE_FOLIAGE ? 0.65 : 1)));
         SceneryKit.cull(camera);
       },
     };
@@ -40121,8 +40122,8 @@ void main() {
   let flat = null, settled = [], turn = 0, grid = 1, samples = 0;
   // what a finer scene may take: texels, and samples in all. Beyond that it is drawn less fine
   // (eight samples a texel become four first), and `drawn` says what came of it.
-  const IS_PHONE = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-  const FINEST = IS_PHONE ? 1.65e6 : 16e6, MOST = IS_PHONE ? 3.3e6 : 48e6;
+  const IS_PHONE = IS_MOBILE;
+  const FINEST = IS_PHONE ? 1.1e6 : 16e6, MOST = IS_PHONE ? 2.2e6 : 48e6;
   let depth = null, lightA = null, lightB = null, airA = null, airB = null, dof = null, dofB = null, film = null;
   const half = () => ({ type: THREE.HalfFloatType, depthBuffer: false });
   const exact = () => ({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -40140,7 +40141,8 @@ void main() {
     stale = false;
     for (const t of [scene, flat, past, depth, lightA, lightB, airA, airB, dof, dofB, film, ...chain, ...rays, ...settled]) t && t.dispose();
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
-    past = new THREE.WebGLRenderTarget(hw, hh, { type: THREE.HalfFloatType, depthBuffer: false });
+    const pW = IS_PHONE ? qw : hw, pH = IS_PHONE ? qh : hh;
+    past = new THREE.WebGLRenderTarget(pW, pH, { type: THREE.HalfFloatType, depthBuffer: false });
     SHARED.uPrevValid.value = 0;
     SHARED.uPrevScene.value = WHITE_TEXEL;
     // the scene finer than the picture (a render scale above 100 %, or 16 samples a pixel as
@@ -40149,8 +40151,8 @@ void main() {
     const fits = (g, n) => area * g * g <= FINEST && area * g * g * Math.max(n, 1) <= MOST;
     grid = level.grid > 1 ? level.grid : 1;
     samples = IS_PHONE ? 0 : (level.samples || 0);
-    if (IS_PHONE && area > 1.65e6) {
-      const k = Math.sqrt(1.65e6 / area);
+    if (IS_PHONE && area > 1.1e6) {
+      const k = Math.sqrt(1.1e6 / area);
       w = Math.max(64, Math.round(w * k));
       h = Math.max(64, Math.round(h * k));
     }
@@ -40170,8 +40172,9 @@ void main() {
     settled = level.taa ? [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, half())) : [];   // a photograph makes its own when it is first taken
     settledOk = false;
     chain = [];
-    for (let i = 1; i <= 6; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
-    rays = [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, half()));
+    const chainFrom = IS_PHONE ? 2 : 1, chainTo = IS_PHONE ? 4 : 6;
+    for (let i = chainFrom; i <= chainTo; i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
+    rays = (!IS_PHONE || on(level.shafts)) ? [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, half())) : [];
     depth = lightA = lightB = airA = airB = null;
     if (lit(level)) {
       depth = new THREE.WebGLRenderTarget(hw, hh, exact());
@@ -40481,10 +40484,10 @@ void main() {
 
     // ---- develop ----
     D.tScene.value = sceneNow;
-    D.tBloom.value = chain[0].texture;
-    D.tShafts.value = rays[0].texture;
+    D.tBloom.value = chain[0] ? chain[0].texture : WHITE_TEXEL;
+    D.tShafts.value = rays[0] ? rays[0].texture : WHITE_TEXEL;
     D.tDof.value = dof ? dof.texture : WHITE_TEXEL;
-    D.uShafts.value = on(level.shafts) ? facing * tune.shafts : 0;
+    D.uShafts.value = on(level.shafts) && rays[0] ? facing * tune.shafts : 0;
     D.uBloom.value = tune.bloom * glow;
     // the eye closes down a little when it looks into the sun
     D.uExposure.value = tune.exposure * (1 - 0.12 * facing) * Math.pow(2, fx.exposure || 0) * (1 + (eyeGain - 1) * tune.eye);
@@ -40499,7 +40502,8 @@ void main() {
     if (fx.tint) D.uTint.value.fromArray(fx.tint);
     else D.uTint.value.set(1, 1, 1);
     D.uShow.value = tune.show;
-    pass(renderer, M.develop, film);
+    const skipPrint = IS_PHONE && !mode && !level.edge && !(fx.grain > 0) && (fx.fade === undefined || fx.fade >= 0.999);
+    pass(renderer, M.develop, skipPrint ? null : film);
 
     // ---- the picture over time ----
     let shown = film.texture, fresh = false;
@@ -40526,15 +40530,17 @@ void main() {
     if (frame.car && frame.car.root) carWas.copy(frame.car.root.matrixWorld);
 
     // ---- print ----
-    const Pn = M.print.uniforms;
-    Pn.tSrc.value = shown;
-    Pn.uTexel.value.set(1 / width, 1 / height);
-    // a settled picture is a little softer: it gets a little more of the sharpening
-    Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : IS_PHONE ? 1.35 : 1) + (mode === 1 ? tune.taaSharp : 0));
-    Pn.uGrain.value = (fx.grain || 0) * 0.09;
-    Pn.uFade.value = fx.fade === undefined ? 1 : fx.fade;
-    Pn.uTime.value = time;
-    pass(renderer, M.print, null);
+    if (!skipPrint) {
+      const Pn = M.print.uniforms;
+      Pn.tSrc.value = shown;
+      Pn.uTexel.value.set(1 / width, 1 / height);
+      // a settled picture is a little softer: it gets a little more of the sharpening
+      Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : 1) + (mode === 1 ? tune.taaSharp : 0));
+      Pn.uGrain.value = (fx.grain || 0) * 0.09;
+      Pn.uFade.value = fx.fade === undefined ? 1 : fx.fade;
+      Pn.uTime.value = time;
+      pass(renderer, M.print, null);
+    }
     renderer.autoClear = true;
   }
 
@@ -40557,7 +40563,7 @@ const Gfx = (() => {
   // gathered from many frames.
   // samples, taa and the sharpening are what a level gives while the player's own choice
   // (see options) says 'auto'.
-  const IS_PHONE = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+  const IS_PHONE = IS_MOBILE;
   const DESKTOP_LEVELS = {
     low: { scale: r => Math.min(r, 1) * 0.75, samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 0, taa: false, still: 0 },
     medium: { scale: r => Math.min(r, 1.25), samples: 2, ao: 4, contact: 0, air: 0, blur: 6, edge: 6, dof: 16, heat: 1, taa: false, still: 1 },
@@ -40565,10 +40571,10 @@ const Gfx = (() => {
     ultra: { scale: r => Math.min(Math.max(r, 1), 2), samples: 4, ao: 9, contact: 12, air: 20, blur: 12, edge: 10, dof: 32, heat: 1, taa: true, still: 1 },
   };
   const PHONE_LEVELS = {
-    low: { scale: r => Math.min(r, 1.45), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 4, dof: 0, heat: 0, taa: false, still: 0 },
-    medium: { scale: r => Math.min(r, 1.75), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 6, dof: 10, heat: 1, taa: false, still: 1 },
-    high: { scale: r => Math.min(r, 2.05), samples: 0, ao: 0, contact: 0, air: 0, blur: 5, edge: 8, dof: 12, heat: 1, taa: false, still: 1 },
-    ultra: { scale: r => Math.min(r, 2.25), samples: 0, ao: 4, contact: 0, air: 0, blur: 6, edge: 8, dof: 14, heat: 1, taa: false, still: 1 },
+    low: { scale: r => Math.min(r, 1.25), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 0, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 1.5), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 8, heat: 0, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 1.75), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 0, dof: 10, heat: 0, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.0), samples: 0, ao: 4, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 1, taa: false, still: 1 },
   };
   const LEVELS = IS_PHONE ? PHONE_LEVELS : DESKTOP_LEVELS;
   let quality = 'high';
@@ -40627,7 +40633,7 @@ const Gfx = (() => {
     out.still = base.still || out.taa ? 1 : 0;
     out.sharp = chosen.sharp;
     if (chosen.ao !== 'auto') [out.ao, out.contact] = IS_PHONE ? [[0, 0], [4, 0], [6, 0]][chosen.ao] : [[0, 0], [6, 8], [12, 16]][chosen.ao];
-    out.shafts = chosen.rays === 0 ? 0 : 1;
+    out.shafts = chosen.rays === 0 ? 0 : (IS_PHONE && chosen.rays === 'auto' && quality !== 'ultra' ? 0 : 1);
     if (chosen.rays !== 'auto') out.air = IS_PHONE ? [0, 0, 8][chosen.rays] : [0, 12, 24][chosen.rays];
     if (chosen.blur !== 'auto') out.blur = [0, 8, 12][chosen.blur];
     out.blurGain = chosen.blur === 2 ? 1.5 : 1;
@@ -40669,7 +40675,7 @@ const Gfx = (() => {
     learn(renderer);
     const ratio = window.devicePixelRatio || 1;
     const pixels = (window.innerWidth || 1280) * (window.innerHeight || 720) * ratio * ratio;
-    const phone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+    const phone = IS_MOBILE;
     if (/swiftshader|llvmpipe|software|basic render/i.test(chip)) return 'low';
     if (phone) return /Apple|Adreno \(TM\) 7[3-9]\d|Adreno \(TM\) 8|Immortalis|Xclipse 9/i.test(chip) || !chip ? 'high' : 'medium';
     // desktop and laptop cards with room to spare
@@ -40724,7 +40730,8 @@ const Gfx = (() => {
 // ===================== THE GAME =====================
 
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: !IS_MOBILE, powerPreference: 'high-performance' });
+canvas.addEventListener('webglcontextlost', e => e.preventDefault(), false);
 const scene = new THREE.Scene();
 scene.matrixWorldAutoUpdate = false;
 const camera = new THREE.PerspectiveCamera(60, 1, 0.15, 5000);
@@ -41324,6 +41331,10 @@ function tick(now) {
 }
 function loop(now) {
   requestAnimationFrame(loop);
+  if (document.hidden) {
+    last = now;
+    return;
+  }
   tick(now);
   if (game.ready) counter(now);
 }
@@ -41415,8 +41426,7 @@ async function boot() {
     toMenu();
     // every shader is compiled before the curtain lifts, off the main thread where it can be,
     // for the HDR target it is drawn into (compiled for the screen it would be built twice)
-    const isPhoneBoot = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
-    if (!isPhoneBoot) {
+    if (!IS_MOBILE) {
       renderer.setRenderTarget(Post.target());
       const compiled = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(null);
@@ -41425,7 +41435,7 @@ async function boot() {
       await new Promise(r => setTimeout(r, 32));
     }
     game.ready = true;
-    if (!isPhoneBoot) draw(0);
+    if (!IS_MOBILE) draw(0);
   });
   await step(1, () => document.body.classList.add('ready'));
   last = performance.now();
