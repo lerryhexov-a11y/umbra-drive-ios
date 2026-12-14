@@ -2231,7 +2231,7 @@ function buildWheel(axle) {
   const pins = [];
   for (let k = 0; k < 10; k++) {
     const t = (k + 0.5) / 10 * TAU;
-    const c = new THREE.CylinderGeometry(0.0062, 0.0068, 0.011, 16);
+    const c = new THREE.CylinderGeometry(0.0062, 0.0068, 0.011, IS_MOBILE ? 6 : 16);
     c.rotateX(Math.PI / 2);
     c.translate(0.061 * Math.cos(t), 0.061 * Math.sin(t), zh + 0.009);
     pins.push(c);
@@ -2241,7 +2241,7 @@ function buildWheel(axle) {
   nut.computeVertexNormals();
   nut.rotateX(Math.PI / 2);
   nut.translate(0, 0, zh + 0.025);
-  const cap = new THREE.CircleGeometry(0.022, 48);
+  const cap = new THREE.CircleGeometry(0.022, IS_MOBILE ? 18 : 48);
   cap.translate(0, 0, zh + 0.0362);
   const emblem = badgeParts();
   for (const g of Object.values(emblem)) {
@@ -2253,6 +2253,9 @@ function buildWheel(axle) {
     [D, -0.013], [D, -0.002], [0.095, -0.002]], 160, 35);
   const hat = revolve([[0.115, -0.002], [0.108, 0.004], [0.082, 0.006], [0.078, 0.016], [0.0, 0.016]], 96, 35);
 
+  const jewelEmblem = IS_MOBILE ? [[mergeGeometries([emblem.rim, emblem.moon, emblem.dot]), MAT.jewel, 'turns']]
+    : [[emblem.rim, MAT.jewel, 'turns'], [emblem.moon, MAT.jewel, 'turns'], [emblem.dot, MAT.jewel, 'turns']];
+
   // the third entry marks what is seen to turn: its mesh rotates in the 0-100 run
   return [
     [tireGeometry(axle), axle.rubber],
@@ -2262,10 +2265,8 @@ function buildWheel(axle) {
     [mergeGeometries(pins), MAT.titanium, 'turns'],
     [nut, MAT.titanium, 'turns'],
     [cap, MAT.gloss, 'turns'],
-    [emblem.rim, MAT.jewel, 'turns'],
     [emblem.enamel, MAT.gloss, 'turns'],
-    [emblem.moon, MAT.jewel, 'turns'],
-    [emblem.dot, MAT.jewel, 'turns'],
+    ...jewelEmblem,
     [disc, axle.disc],
     [hat, MAT.gunmetal],
   ];
@@ -2278,7 +2279,7 @@ function buildCaliper(axle, angle) {
   shape.absarc(0, 0, Ro, -33 * DEG, 33 * DEG, false);
   shape.absarc(0, 0, Ri, 26 * DEG, -26 * DEG, true);
   const body = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.081, curveSegments: IS_MOBILE ? 16 : 40, bevelEnabled: true,
+    depth: 0.081, curveSegments: IS_MOBILE ? 12 : 40, bevelEnabled: true,
     bevelThickness: 0.008, bevelSize: 0.008, bevelOffset: -0.008, bevelSegments: IS_MOBILE ? 2 : 4,
   });
   body.translate(0, 0, -0.057);
@@ -2291,7 +2292,7 @@ function buildCaliper(axle, angle) {
 
   const bolts = [];
   for (const d of [-24, 24]) {
-    const b = new THREE.CylinderGeometry(0.0075, 0.0085, 0.008, 18);
+    const b = new THREE.CylinderGeometry(0.0075, 0.0085, 0.008, IS_MOBILE ? 6 : 18);
     b.rotateX(Math.PI / 2);
     b.translate(mid * Math.cos(angle + d * DEG), mid * Math.sin(angle + d * DEG), 0.0345);
     bolts.push(b);
@@ -4496,7 +4497,7 @@ function buildEngine() {
       for (const a of [-0.046, 0.046]) put(rod(on(x, a, 0.018), on(x, a, 0.031), 0.0075, 0.0065, 6), MAT.chrome);
     }
     // the fuel rail along the inner side
-    for (const g of pipe([at3(-0.965, 0.712, 0.112 * s), at3(-1.385, 0.712, 0.112 * s)], 0.0105, { sides: 10, step: 0.03 })) put(g, MAT.pedal);
+    for (const g of pipe([at3(-0.965, 0.712, 0.112 * s), at3(-1.385, 0.712, 0.112 * s)], 0.0105, { sides: IS_MOBILE ? 6 : 10, step: IS_MOBILE ? 0.06 : 0.03 })) put(g, MAT.pedal);
   }
 
   // intake: a carbon base in the valley and eight polished trumpets
@@ -4506,8 +4507,8 @@ function buildEngine() {
   for (let i = 0; i < 4; i++) {
     for (const s of [1, -1]) {
       const x = -1.005 - 0.115 * i, z = 0.052 * s;
-      put(new THREE.LatheGeometry(bell, 24).translate(x, 0.684, z), MAT.chrome);
-      put(new THREE.CircleGeometry(0.0228, 20).rotateX(-Math.PI / 2).translate(x, 0.735, z), MAT.void);
+      put(new THREE.LatheGeometry(bell, IS_MOBILE ? 12 : 24).translate(x, 0.684, z), MAT.chrome);
+      put(new THREE.CircleGeometry(0.0228, IS_MOBILE ? 10 : 20).rotateX(-Math.PI / 2).translate(x, 0.735, z), MAT.void);
     }
   }
 
@@ -4517,30 +4518,30 @@ function buildEngine() {
       const x = -1.005 - 0.115 * i;
       // blue at the port, straw where it has cooled a little
       put(heated(cord([at3(x, 0.575, 0.186 * s), at3(x - 0.012, 0.545, 0.265 * s), at3(x - 0.05, 0.50 + 0.012 * i, 0.30 * s),
-        at3(Math.min(x - 0.11, -1.41), 0.506 + 0.01 * i, 0.288 * s), at3(-1.47, 0.535, 0.23 * s)], 0.02, { sides: 10, step: 0.025 }),
+        at3(Math.min(x - 0.11, -1.41), 0.506 + 0.01 * i, 0.288 * s), at3(-1.47, 0.535, 0.23 * s)], 0.02, { sides: IS_MOBILE ? 5 : 10, step: IS_MOBILE ? 0.05 : 0.025 }),
       u => 0.92 - 0.62 * u), MAT.exhaust);
     }
     const z = 0.155 * s;
     put(heated(rod(at3(-1.455, 0.532, 0.238 * s), at3(-1.497, 0.562, 0.19 * s), 0.034, 0.03), 0.34), MAT.exhaust);
-    put(heated(new THREE.TorusGeometry(0.043, 0.026, 12, 32).rotateY(Math.PI / 2).translate(-1.495, 0.575, z), 0.42), MAT.exhaust);
+    put(heated(new THREE.TorusGeometry(0.043, 0.026, IS_MOBILE ? 6 : 12, IS_MOBILE ? 14 : 32).rotateY(Math.PI / 2).translate(-1.495, 0.575, z), 0.42), MAT.exhaust);
     put(rod(at3(-1.497, 0.575, z), at3(-1.55, 0.575, z), 0.029), MAT.gunmetal);
-    put(new THREE.TorusGeometry(0.047, 0.03, 12, 32).rotateY(Math.PI / 2).translate(-1.56, 0.575, z), MAT.chrome);
+    put(new THREE.TorusGeometry(0.047, 0.03, IS_MOBILE ? 6 : 12, IS_MOBILE ? 14 : 32).rotateY(Math.PI / 2).translate(-1.56, 0.575, z), MAT.chrome);
     put(rod(at3(-1.56, 0.575, z), at3(-1.618, 0.575, z), 0.034, 0.043), MAT.chrome);
-    put(new THREE.CircleGeometry(0.038, 24).rotateY(-Math.PI / 2).translate(-1.614, 0.575, z), MAT.void);
+    put(new THREE.CircleGeometry(0.038, IS_MOBILE ? 12 : 24).rotateY(-Math.PI / 2).translate(-1.614, 0.575, z), MAT.void);
     // the charge pipe over the top into the intake
     for (const g of pipe([at3(-1.56, 0.64, 0.17 * s), at3(-1.53, 0.70, 0.168 * s), at3(-1.47, 0.712, 0.12 * s), at3(-1.40, 0.678, 0.06 * s)],
-      0.028, { sides: 14, step: 0.02 })) put(g, MAT.pedal);
+      0.028, { sides: IS_MOBILE ? 6 : 14, step: IS_MOBILE ? 0.04 : 0.02 })) put(g, MAT.pedal);
     for (const [p, q] of [[at3(-1.555, 0.652, 0.17 * s), at3(-1.548, 0.668, 0.17 * s)], [at3(-1.425, 0.692, 0.074 * s), at3(-1.41, 0.683, 0.065 * s)]]) {
       put(rod(p, q, 0.0325), MAT.satin);
     }
     // coolant tank by the front corner and its hose
     put(rod(at3(-0.75, 0.62, 0.33 * s), at3(-0.75, 0.735, 0.33 * s), 0.046), MAT.gloss, true);
     put(rod(at3(-0.75, 0.735, 0.33 * s), at3(-0.75, 0.753, 0.33 * s), 0.046, 0.022), MAT.gloss, true);
-    put(rod(at3(-0.75, 0.752, 0.33 * s), at3(-0.75, 0.774, 0.33 * s), 0.0225, 0.021, 24), MAT.chrome, true);
-    put(cord([at3(-0.765, 0.63, 0.30 * s), at3(-0.84, 0.575, 0.255 * s), at3(-0.958, 0.57, 0.14 * s)], 0.014, { sides: 10, step: 0.02 }), MAT.matte);
+    put(rod(at3(-0.75, 0.752, 0.33 * s), at3(-0.75, 0.774, 0.33 * s), 0.0225, 0.021, IS_MOBILE ? 10 : 24), MAT.chrome, true);
+    put(cord([at3(-0.765, 0.63, 0.30 * s), at3(-0.84, 0.575, 0.255 * s), at3(-0.958, 0.57, 0.14 * s)], 0.014, { sides: IS_MOBILE ? 5 : 10, step: IS_MOBILE ? 0.04 : 0.02 }), MAT.matte);
     // the crossed carbon braces over it all
     const a = at3(-0.70, 0.887, 0.378 * s), b = at3(-1.52, 0.827, -0.235 * s);
-    put(rod(a, b, 0.012, 0.012, 14), MAT.carbon, true);
+    put(rod(a, b, 0.012, 0.012, IS_MOBILE ? 6 : 14), MAT.carbon, true);
     put(rod(a, at3(-0.70, 0.872, 0.41 * s), 0.016), MAT.titanium, true);
     put(rod(b, at3(-1.55, 0.812, -0.26 * s), 0.016), MAT.titanium, true);
     // where the lid's gas strut stands
@@ -4555,8 +4556,8 @@ function buildEngine() {
 
   // the front drive: pulleys and belt, seen from the cabin's rear window
   for (const [y, z, r] of [[0.505, 0, 0.056], [0.625, 0.10, 0.031], [0.625, -0.10, 0.031], [0.47, 0.12, 0.028]]) {
-    put(rod(at3(-0.93, y, z), at3(-0.905, y, z), r, r, 32), MAT.gunmetal);
-    put(rod(at3(-0.906, y, z), at3(-0.897, y, z), r * 0.38, r * 0.3, 8), MAT.chrome);
+    put(rod(at3(-0.93, y, z), at3(-0.905, y, z), r, r, IS_MOBILE ? 12 : 32), MAT.gunmetal);
+    put(rod(at3(-0.906, y, z), at3(-0.897, y, z), r * 0.38, r * 0.3, IS_MOBILE ? 6 : 8), MAT.chrome);
   }
   put(cord([[0.446, 0], [0.438, 0.12], [0.47, 0.15], [0.632, 0.133], [0.658, 0.10], [0.60, 0.065], [0.565, 0],
     [0.60, -0.065], [0.658, -0.10], [0.622, -0.132], [0.52, -0.085], [0.46, -0.045]].map(([y, z]) => at3(-0.917, y, z)),
@@ -4569,20 +4570,20 @@ function buildEngine() {
 
 function buildBay() {
   const { front, rear, half, floor } = BAY;
-  const cols = 28;
+  const cols = IS_MOBILE ? 14 : 28, rS = IS_MOBILE ? 6 : 12, rG = IS_MOBILE ? 5 : 10, rB = IS_MOBILE ? 8 : 14, rW = IS_MOBILE ? 16 : 30;
   const xs = i => lerp(front, rear, i / (cols - 1));
   const top = x => lerp(bodyTopY(x, half) - 0.006, canopyY(x, half) - 0.016, smooth(-0.93, -0.86, x));
   const middle = at3(-1.15, 0.65, 0);
-  const side = faceTowards(gridGeometry(cols, 12, (i, j) => [xs(i), lerp(floor, top(xs(i)), j / 11), half]), middle);
-  const ground = faceTowards(gridGeometry(cols, 10, (i, j) => [xs(i), floor, half * j / 9]), at3(-1.15, 1.2, 0));
-  const back = faceTowards(gridGeometry(14, 12, (i, j) => {
-    const z = half * i / 13;
-    return [rear, lerp(floor, bodyTopY(rear, z) - 0.006, j / 11), z];
+  const side = faceTowards(gridGeometry(cols, rS, (i, j) => [xs(i), lerp(floor, top(xs(i)), j / (rS - 1)), half]), middle);
+  const ground = faceTowards(gridGeometry(cols, rG, (i, j) => [xs(i), floor, half * j / (rG - 1)]), at3(-1.15, 1.2, 0));
+  const back = faceTowards(gridGeometry(rB, rS, (i, j) => {
+    const z = half * i / (rB - 1);
+    return [rear, lerp(floor, bodyTopY(rear, z) - 0.006, j / (rS - 1)), z];
   }), middle);
   // the firewall, with the cabin's rear window through it
-  const wall = faceTowards(gridGeometry(30, 30, (i, j) => {
-    const z = half * i / 29;
-    return [front, lerp(floor, canopyY(front, z) - 0.016, j / 29), z];
+  const wall = faceTowards(gridGeometry(rW, rW, (i, j) => {
+    const z = half * i / (rW - 1);
+    return [front, lerp(floor, canopyY(front, z) - 0.016, j / (rW - 1)), z];
   }), middle);
   const hole = windowOutline(REAR_CUT);
   const firewall = clipGeometry(wall, (x, y, z) => sdPolygon(z, y, hole))[1];
@@ -4597,8 +4598,8 @@ function buildBay() {
     g.computeVertexNormals();
     return g;
   };
-  const shieldBack = foil(28, 18, (u, v, d) => [rear + 0.012 + d, lerp(0.43, 0.69, v), (half - 0.012) * u]);
-  const shieldSide = foil(24, 16, (u, v, d) => [lerp(rear + 0.014, -1.36, u), lerp(0.44, 0.665, v), half - 0.012 + d]);
+  const shieldBack = foil(IS_MOBILE ? 12 : 28, IS_MOBILE ? 8 : 18, (u, v, d) => [rear + 0.012 + d, lerp(0.43, 0.69, v), (half - 0.012) * u]);
+  const shieldSide = foil(IS_MOBILE ? 10 : 24, IS_MOBILE ? 7 : 16, (u, v, d) => [lerp(rear + 0.014, -1.36, u), lerp(0.44, 0.665, v), half - 0.012 + d]);
   return [[side, MAT.carbon], [ground, MAT.matte], [back, MAT.matte], [firewall, MAT.carbon],
     [shieldBack, MAT.foil], [shieldSide, MAT.foil]].map(([g, m]) => [bayLit(g), m]);
 }
@@ -4720,9 +4721,10 @@ function grouped(list) {
 // shut line and deeper in the middle, open round the vent's duct
 function bonnetUnder() {
   const edge = [[1.097, 0], [1.097, 0.50], ...BONNET_PLAN.slice(0, 5)];
-  const xs = stationsX([1.097, 1.10, 1.20, 1.80, 2.14, 2.17, 2.19], 0.045);
-  const skin = gridGeometry(xs.length, 12, (i, j) => {
-    const x = xs[i], z = (halfAt(edge, x) + 0.003) * j / 11;
+  const xs = stationsX([1.097, 1.10, 1.20, 1.80, 2.14, 2.17, 2.19], IS_MOBILE ? 0.09 : 0.045);
+  const bRows = IS_MOBILE ? 6 : 12;
+  const skin = gridGeometry(xs.length, bRows, (i, j) => {
+    const x = xs[i], z = (halfAt(edge, x) + 0.003) * j / (bRows - 1);
     // pressed 22 mm deep, but only 17 over the front wheel wells, whose liner starts 18 mm
     // under the paint
     const press = smooth(0.035, 0.075, -sdPolygon(x, z, BONNET_PLAN)) * (1 - 0.5 * smooth(0.30, 0.36, z));
@@ -4750,7 +4752,7 @@ function frunkTub(cut) {
   const stations = [];
   for (let k = 0; k < FRUNK.length - 1; k++) {
     const ends = [0, 1, 2].map(c => [FRUNK[k][c], FRUNK[k + 1][c]]);
-    const m = Math.max(1, Math.ceil(Math.max(...ends.slice(0, 2).map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]))) / 0.04));
+    const m = Math.max(1, Math.ceil(Math.max(...ends.slice(0, 2).map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]))) / (IS_MOBILE ? 0.08 : 0.04)));
     for (let i = k ? 1 : 0; i <= m; i++) stations.push(ends.map(([a, b]) => [lerp(a[0], b[0], i / m), lerp(a[1], b[1], i / m)]));
   }
   const rim = stations.map(([, [x, z]]) => underPaint(x, z, FRUNK_SEAT));
@@ -11317,7 +11319,7 @@ vec2 waterSlope(vec2 xz, float fp, out float rough) {
 
   // ---- the road ribbon, and the verges out past it with a skirt to the land below ----
   function ribbon(columns) {
-    const M = Math.ceil(Road.LENGTH / (IS_MOBILE ? 3.5 : 1.5)), step = Road.LENGTH / M;
+    const M = Math.ceil(Road.LENGTH / (IS_MOBILE ? 4.0 : 1.5)), step = Road.LENGTH / M;
     const lists = columns === 'road' ? [[-1, -0.5, 0, 0.5, 1]] : [['skirtL', 'L', 'kerbL', -1], [1, 'kerbR', 'R', 'skirtR']];
     const COLS = lists.reduce((n, l) => n + l.length, 0), V = (M + 1) * COLS;
     const pos = new Float32Array(V * 3), nrm = new Float32Array(V * 3), road = new Float32Array(V * 4), edge = new Float32Array(V * 4);
@@ -12109,7 +12111,7 @@ void main() {
     lump.computeVertexNormals();
     const spots = [];
     const a = {};
-    const COUNT = 7000;
+    const COUNT = IS_MOBILE ? 2500 : 7000;
     for (let tries = 0; tries < COUNT * 3 && spots.length < COUNT; tries++) {
       const s = Road.GRAVEL[0] + rand() * length;
       Road.at(s, a);
@@ -12630,7 +12632,7 @@ void main() {
   vec3 s2 = swell(P.xz + 17.3, normalize(w + vec2(-0.3, -1.2)), 61.0, 3.9, 0.14 * (0.6 + 0.4 * windy), fp, spread);
   vec3 s3 = swell(P.xz - 51.9, normalize(w + vec2(0.7, -0.8)), 19.0, 2.4, 0.16 * windy * rough_, fp, spread);
   vec3 s4 = vec3(0.0);
-  if (dist < 420.0) s4 = swell(P.xz + 5.7, normalize(w + vec2(-0.6, -0.1)), 5.3, 1.4, 0.14 * windy * rough_, fp, spread) * (1.0 - smoothstep(260.0, 420.0, dist));
+  if (dist < ${IS_MOBILE ? '200.0' : '420.0'}) s4 = swell(P.xz + 5.7, normalize(w + vec2(-0.6, -0.1)), 5.3, 1.4, 0.14 * windy * rough_, fp, spread) * (1.0 - smoothstep(${IS_MOBILE ? '130.0, 200.0' : '260.0, 420.0'}, dist));
   else spread += sq(0.14 * windy * rough_) * 0.3;
   // gusts: darker, rougher patches wandering over the water
   float gust = smoothstep(0.45, 0.75, texture(tNoise, P.xz / 610.0 - uWind * uTime / 900.0).g);
@@ -13479,10 +13481,18 @@ const RoadMirror = (() => {
     return twin;
   }
 
+  let mirrorTick = 0, mirrorValid = false;
   // once, after the cars exist. player: Cars.player(); meshes: the traffic's InstancedMeshes
   function watch(player, meshes = []) {
     car = player;
-    player.root.traverse(o => { if (o.isMesh && !within(o, player.interior)) o.layers.enable(LAYER); });
+    player.root.traverse(o => {
+      if (!o.isMesh || within(o, player.interior)) return;
+      if (IS_MOBILE) {
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        if (o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 0.25) return;
+      }
+      o.layers.enable(LAYER);
+    });
     traffic = meshes;
     twins = meshes.map(twinOf);
   }
@@ -13517,13 +13527,19 @@ const RoadMirror = (() => {
   // Draws the mirror for the frame `view` is drawing. false: the road has nothing to read.
   function render(renderer, scene, view) {
     const tier = { low: 0, medium: 1, high: 2, ultra: 3 }[Gfx.quality] ?? 2;
-    if (!car || tier < (IS_MOBILE ? 2 : 1) || SHARED.uWet.value < 0.01) return false;
+    if (!car || tier < (IS_MOBILE ? 2 : 1) || SHARED.uWet.value < 0.01) { mirrorValid = false; return false; }
     const at = car.root.position;
-    if (view.position.distanceToSquared(at) > 70 * 70) return false;
+    if (view.position.distanceToSquared(at) > 70 * 70) { mirrorValid = false; return false; }
     Road.ground(at.x, at.z, hint, ground);
     hint = ground.i;
     // under the tunnel's roof the road is dry
-    if (Road.between(ground.s, [Road.TUNNEL[0] + Road.PORTAL + 6, Road.TUNNEL[1] - Road.PORTAL - 6])) return false;
+    if (Road.between(ground.s, [Road.TUNNEL[0] + Road.PORTAL + 6, Road.TUNNEL[1] - Road.PORTAL - 6])) { mirrorValid = false; return false; }
+    if (IS_MOBILE && mirrorValid && target && (mirrorTick++ & 1)) {
+      uniforms.tMirror.value = target.texture;
+      return true;
+    }
+    mirrorTick++;
+    mirrorValid = true;
 
     // reflection in the plane of the road under the player
     const nx = ground.nx, ny = ground.ny, nz = ground.nz;
@@ -15499,7 +15515,7 @@ void main() {
         const full = members.length;
         mesh.onBeforeRender = () => { mesh.count = Math.floor(full * share(Gfx.quality)); };
       }
-      if (cast) Shadows.cast(mesh);
+      if (cast && !IS_MOBILE) Shadows.cast(mesh);
       group.add(mesh);
     });
   }
@@ -15533,7 +15549,7 @@ void main() {
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, rockMaterial);
       mesh.matrixAutoUpdate = false;
-      if (cast) Shadows.cast(mesh);
+      if (cast && !IS_MOBILE) Shadows.cast(mesh);
       group.add(mesh);
       triangles += c.index.length / 3;
     };
@@ -15766,7 +15782,7 @@ const Shadows = (() => {
   function render(renderer, scene, focusNear, focusWide) {
     if (IS_MOBILE && Gfx.quality === 'low') return;
     aim(near, SHARED.uShadowA.value, focusNear);
-    const doWide = !IS_MOBILE || (Gfx.quality === 'ultra' ? (shadowTick & 1) === 0 : Gfx.quality === 'high' ? (shadowTick & 3) === 0 : (shadowTick % 6) === 0);
+    const doWide = !IS_MOBILE || (Gfx.quality === 'ultra' ? (shadowTick & 3) === 0 : (shadowTick % 6) === 0);
     shadowTick++;
     if (doWide) aim(wide, SHARED.uShadowB.value, focusWide);
     // the maps must not be read while they are drawn
@@ -16363,7 +16379,7 @@ void main() {
     culled.push({ mesh, far, sphere: mesh.boundingSphere || mesh.geometry.boundingSphere });
   }
   function cull(camera) {
-    const k = reach([0.65, 1, 1.3, 1.8]);
+    const k = reach(IS_MOBILE ? [0.55, 0.72, 0.92, 1.15] : [0.65, 1, 1.3, 1.8]);
     const e = camera.position;
     for (const c of culled) c.mesh.visible = e.distanceTo(c.sphere.center) - c.sphere.radius < c.far * k;
   }
@@ -18660,7 +18676,7 @@ void main() {
 
 const Nature = (() => {
   const BAND = 14;
-  const NEAR = IS_MOBILE ? [65, 92, 130, 165] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
+  const NEAR = IS_MOBILE ? [78, 102, 130, 165] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
   const SHRUBS = IS_MOBILE ? [65, 100, 150, 200] : [90, 140, 200, 280];        // how far bushes are drawn
   const GRASS = IS_MOBILE ? [28, 44, 60, 76] : [36, 55, 70, 90];            // how far grass reaches
   const GRASS_MOST = IS_MOBILE ? 82 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
@@ -19478,8 +19494,9 @@ vec3 boughSway(float flex, float phase, float gust) {
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // alpha lost to the smaller mips is given back, so crowns do not thin out with distance
 float coverage(vec2 px, float a) {
+  if (a < 0.14) return 0.0;
   vec2 dx = dFdx(px), dy = dFdy(px);
-  return a * (1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.28);
+  return a * (1.0 + min(max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-6))) * 0.28, 0.45));
 }
 vec3 autumn(float t) { return mix(vec3(0.84, 0.93, 0.92), vec3(1.15, 1.05, 0.82), t); }
 `;
@@ -19572,7 +19589,9 @@ void main() {
   ${IS_MOBILE ? 'if (0.5 < vInst.x || 0.5 >= vInst.y) discard;' : 'float pick = ign(gl_FragCoord.xy);\n  if (pick < vInst.x || pick >= vInst.y) discard;'}
   vec3 V = normalize(cameraPosition - vPos);
   // a leaf card seen almost edge-on shows as a spike: leave it out
-  float flatness = abs(dot(normalize(cross(dFdx(vPos), dFdy(vPos))), V));
+  vec3 cr = cross(dFdx(vPos), dFdy(vPos));
+  float cr2 = dot(cr, cr);
+  float flatness = cr2 > 1e-12 ? abs(dot(cr * inversesqrt(cr2), V)) : 0.0;
   if (vData.y > 0.5 && vData.y < 1.95 && flatness < 0.26) discard;
   vec3 albedo = treeAlbedo(vUv, vData, vPos);
   vec4 grain = texture(tNoise, vPos.xz * 0.55 + vPos.y * vec2(0.37, 0.43));
@@ -19581,7 +19600,8 @@ void main() {
   if (vData.y > 1.95 && abs(dot(N, V)) < grain.g * 1.1 - 0.2) discard;
   float leaf = step(0.5, vData.y);
   // clumps of leaves turn their own ways, so a crown is never one smooth ball
-  N = normalize(N + (grain.gbr - 0.5) * 1.15 * leaf);
+  vec3 nr = N + (grain.gbr - 0.5) * 1.15 * leaf;
+  N = dot(nr, nr) > 1e-8 ? normalize(nr) : vec3(0.0, 1.0, 0.0);
   albedo *= mix(vec3(1.0), autumn(vInst.z) * (0.8 + 0.4 * vInst.w), leaf);
   gNoTreeShade = true;
   gl_FragColor = vec4(foliage(vPos, N, albedo, vData.x, leaf * clamp(1.2 - vData.x, 0.0, 1.0)), length(cameraPosition - vPos));
@@ -19619,7 +19639,9 @@ varying vec2 vData;
 ` + LEAF + TREE_COLOUR + /* glsl */`
 void main() {
   // (the picture is taken straight along z: a card nearly in line with it is left out, as live)
-  float flatness = abs(normalize(cross(dFdx(vPos), dFdy(vPos))).z);
+  vec3 cr = cross(dFdx(vPos), dFdy(vPos));
+  float cr2 = dot(cr, cr);
+  float flatness = cr2 > 1e-12 ? abs(cr.z * inversesqrt(cr2)) : 0.0;
   if (vData.y > 0.5 && vData.y < 1.95 && flatness < 0.26) discard;
   vec3 albedo = treeAlbedo(vUv, vData, vPos);
   float ragged = texture(tNoise, vPos.xz * 0.55 + vPos.y * vec2(0.37, 0.43)).g * 1.1 - 0.2;
@@ -21352,7 +21374,11 @@ const TrafficView = (() => {
   // ---------------- one car ----------------
   // how finely each level of detail is cut: steps round the ends and along the sides (m),
   // segments of a wheel arch, rows a band, samples across the bonnet, segments of a tyre
-  const DETAIL = [
+  const DETAIL = IS_MOBILE ? [
+    { ds: 0.075, dx: 0.14, arch: 14, sub: 2, cross: [1, -1, 0.82, 0.64, 0.46, 0.3, 0.15, 0], roof: [1, 0.86, 0.66, 0.44, 0.22, 0], glass: 0.16, tyre: 20 },
+    { ds: 0.16, dx: 0.36, arch: 8, sub: 1, cross: [1, -1, 0.6, 0.3, 0], roof: [1, 0.6, 0.3, 0], glass: 0.55, tyre: 12 },
+    { ds: 0.35, dx: 0.9, arch: 5, sub: 1, cross: [1, -1, 0.5, 0], roof: [1, 0.5, 0], glass: 2, tyre: 8 },
+  ] : [
     { ds: 0.04, dx: 0.075, arch: 22, sub: 4, cross: [1, -1, 0.82, 0.64, 0.46, 0.3, 0.15, 0], roof: [1, 0.86, 0.66, 0.44, 0.22, 0], glass: 0.09, tyre: 40 },
     { ds: 0.11, dx: 0.24, arch: 10, sub: 2, cross: [1, -1, 0.6, 0.3, 0], roof: [1, 0.6, 0.3, 0], glass: 0.4, tyre: 18 },
     { ds: 0.3, dx: 0.8, arch: 5, sub: 1, cross: [1, -1, 0.5, 0], roof: [1, 0.5, 0], glass: 2, tyre: 9 },
@@ -27325,7 +27351,7 @@ void main() {
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     scene.add(mesh);
-    if (casts) Shadows.cast(mesh, depthOf(BIRD_VERT, uniforms));
+    if (casts && !IS_MOBILE) Shadows.cast(mesh, depthOf(BIRD_VERT, uniforms));
     let n = 0, close = false;
     return {
       mesh,
@@ -28470,7 +28496,7 @@ void main() {
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     scene.add(mesh);
-    Shadows.cast(mesh, depthOf(PEOPLE_VERT, {}));
+    if (!IS_MOBILE) Shadows.cast(mesh, depthOf(PEOPLE_VERT, {}));
     let n = 0, close = false;
     return {
       mesh,
@@ -28918,7 +28944,7 @@ void main() {
     mesh.matrixAutoUpdate = false;
     mesh.frustumCulled = false;
     scene.add(mesh);
-    Shadows.cast(mesh, depthOf(FEATHER_VERT, uniforms));
+    if (!IS_MOBILE) Shadows.cast(mesh, depthOf(FEATHER_VERT, uniforms));
   }
 
   // =====================================================================================
@@ -30073,10 +30099,18 @@ const Cars = (() => {
     wheels.sort((a, b) => (b.front - a.front) || (b.side - a.side));
 
     const leaves = split.groups.flatMap(g => g.children);
-    for (const mesh of [...body, ...leaves, ...wheels.flatMap(w => w.meshes), ...(IS_MOBILE ? [] : inner.children)]) if (solid(mesh)) Shadows.cast(mesh, null, true);
+    for (const mesh of [...body, ...leaves, ...wheels.flatMap(w => w.meshes), ...(IS_MOBILE ? [] : inner.children)]) {
+      if (!solid(mesh)) continue;
+      if (IS_MOBILE) {
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        if (mesh.geometry.boundingSphere && mesh.geometry.boundingSphere.radius < 0.30) continue;
+      }
+      Shadows.cast(mesh, null, true);
+    }
 
     return {
       root, wheels, interior, pivot, axis,
+      get isOpen() { return swinging; },
       // spin: radians turned since the last frame; steer: road wheel angle (right is +)
       pose(index, y, spinStep, steer) {
         const w = wheels[index];
@@ -37918,13 +37952,13 @@ const UI = (() => {
   // the whole picture in one choice: [id, name, whom it is for, load on the graphics card, what it holds]
   const PROFILES = IS_MOBILE ? [
     ['low', '60 FPS', 'Макс. плавность', 1,
-      'Чёткий 1.4× рендер без динамических теней и тяжёлых эффектов. Для стабильных 60 FPS на любом iPhone.'],
+      'Чёткий 1.4× рендер, сглаживание краёв FXAA, без тяжёлых теней и луж. Для стабильных 60 FPS на любом iPhone.'],
     ['medium', 'Баланс', 'Оптимум iPhone', 2,
-      'Чёткий 1.65× рендер, сглаживание краёв, тени от авто и блики. Отличный баланс графики и скорости.'],
+      'Чёткий 1.65× рендер, усиленное сглаживание краёв, тени от авто и блики. Отличный баланс графики и скорости.'],
     ['high', 'Высокое', 'Рекомендуемый', 3,
-      'Retina 2.0× + 2× MSAA сглаживание, тени, живые отражения в лужах и чёткая дальность.'],
+      'Retina 1.85× + 2× MSAA сглаживание, тени, живые отражения в лужах и чёткая дальность.'],
     ['ultra', 'Максимум', 'Для Pro-моделей', 4,
-      'Retina 2.15× + 2× MSAA, мягкое затенение в щелях (AO), лучи света и максимальная дальность.'],
+      'Retina 2.0× + 2× MSAA, лучи света, тени, отражения в лужах и максимальная дальность при 60 FPS.'],
   ] : [
     ['low', 'Низкий', 'Слабые ПК и телефоны', 1,
       'Самая лёгкая картинка: кадр мельче экрана, без сглаживания, близкая прорисовка, простые тени и эффекты. Для встроенной графики.'],
@@ -40209,7 +40243,7 @@ void main() {
     settled = level.taa ? [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, half())) : [];   // a photograph makes its own when it is first taken
     settledOk = false;
     chain = [];
-    for (let i = IS_MOBILE ? 2 : 1; i <= (IS_MOBILE ? 5 : 6); i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
+    for (let i = IS_MOBILE ? 2 : 1; i <= (IS_MOBILE ? 4 : 6); i++) chain.push(new THREE.WebGLRenderTarget(Math.max(1, w >> i), Math.max(1, h >> i), half()));
     rays = (!IS_MOBILE || on(level.shafts)) ? [0, 1].map(() => new THREE.WebGLRenderTarget(qw, qh, half())) : [];
     depth = lightA = lightB = airA = airB = null;
     if (lit(level)) {
@@ -40600,10 +40634,10 @@ const Gfx = (() => {
   // samples, taa and the sharpening are what a level gives while the player's own choice
   // (see options) says 'auto'.
   const LEVELS = IS_MOBILE ? {
-    low: { scale: r => Math.min(r, 1.40), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 0, dof: 8, heat: 0, taa: false, still: 0 },
-    medium: { scale: r => Math.min(r, 1.65), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 10, heat: 0, taa: false, still: 1 },
-    high: { scale: r => Math.min(r, 2.00), samples: 2, ao: 0, contact: 0, air: 0, blur: 6, edge: 6, dof: 12, heat: 1, taa: false, still: 1 },
-    ultra: { scale: r => Math.min(r, 2.15), samples: 2, ao: 4, contact: 0, air: 0, blur: 8, edge: 8, dof: 16, heat: 1, taa: false, still: 1 },
+    low: { scale: r => Math.min(r, 1.40), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 8, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 1.65), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 6, dof: 10, heat: 0, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 1.85), samples: 2, ao: 0, contact: 0, air: 0, blur: 6, edge: 6, dof: 12, heat: 1, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.00), samples: 2, ao: 0, contact: 0, air: 0, blur: 6, edge: 8, dof: 16, heat: 1, taa: false, still: 1 },
   } : {
     low: { scale: r => Math.min(r, 1) * 0.75, samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 0, taa: false, still: 0 },
     medium: { scale: r => Math.min(r, 1.25), samples: 2, ao: 4, contact: 0, air: 0, blur: 6, edge: 6, dof: 16, heat: 1, taa: false, still: 1 },
@@ -41244,6 +41278,9 @@ function draw(dt) {
   // the dipped beam comes up over the last metres before the mouth, not at one instant
   const beam = smooth(Road.TUNNEL[0] - 34, Road.TUNNEL[0] - 6, here.s) * (1 - smooth(Road.TUNNEL[1] - 4, Road.TUNNEL[1] + 18, here.s));
   Cars.lamps(sim.brake > 0.05 || sim.handbrake ? 1 : 0, beam);
+  const showCabin = !IS_MOBILE || (game.state !== 'drive' && game.state !== 'countdown') || game.view === 'cockpit' || game.view === 'hood' || game.free !== null || Cinema.active || Photo.active || !!car.isOpen;
+  car.interior.visible = showCabin;
+  car.pivot.visible = showCabin;
   Backfire.update(game.paused ? 0 : dt, { sim, tunnel: inTunnel, live: !game.paused && !game.rewinding && (game.state === 'drive' || game.state === 'countdown') });
   if (game.time - clusterAt > 1 / 15 || game.time < clusterAt) {
     clusterAt = game.time;
