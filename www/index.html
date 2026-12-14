@@ -18646,12 +18646,12 @@ void main() {
 
 const Nature = (() => {
   const BAND = 14;
-  const NEAR = [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
-  const SHRUBS = [90, 140, 200, 280];        // how far bushes are drawn
-  const GRASS = [36, 55, 70, 90];            // how far grass reaches
-  const GRASS_MOST = 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
+  const NEAR = IS_MOBILE ? [55, 78, 98, 128] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
+  const SHRUBS = IS_MOBILE ? [55, 78, 105, 140] : [90, 140, 200, 280];        // how far bushes are drawn
+  const GRASS = IS_MOBILE ? [24, 34, 44, 58] : [36, 55, 70, 90];            // how far grass reaches
+  const GRASS_MOST = IS_MOBILE ? 64 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
   // within this a plant shows every leaf; past it (and everywhere on low) only its main body
-  const DETAIL = { low: 0, medium: 30, high: 48, ultra: 80 };
+  const DETAIL = IS_MOBILE ? { low: 0, medium: 18, high: 28, ultra: 44 } : { low: 0, medium: 30, high: 48, ultra: 80 };
   const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const hsl = (h, s, l) => `hsl(${h.toFixed(0)}, ${s.toFixed(0)}%, ${l.toFixed(0)}%)`;
   const hash = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
