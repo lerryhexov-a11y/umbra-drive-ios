@@ -37,18 +37,18 @@
   canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
   /* ---------------- loading ---------------- */
-  #loading { position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: start; gap: 18px; background: var(--ink); transition: opacity .7s ease, visibility 0s .7s; }
-  #loading b { font: italic 900 78px/.82 var(--display); letter-spacing: .02em; }
-  #loading b small { display: block; font: italic 800 12px/1 var(--text); letter-spacing: .6em; color: var(--accent); margin-top: 12px; }
-  #loading i { display: block; width: 264px; height: 3px; background: #1b1e26; overflow: hidden; transform: skewX(-30deg); }
+  #loading { position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; text-align: center; gap: 18px; padding: 24px; background: var(--ink); transition: opacity .7s ease, visibility 0s .7s; }
+  #loading b { font: italic 900 clamp(56px, 14vh, 78px)/.82 var(--display); letter-spacing: .02em; text-align: center; }
+  #loading b small { display: block; font: italic 800 12px/1 var(--text); letter-spacing: .6em; padding-left: .6em; color: var(--accent); margin-top: 12px; text-align: center; }
+  #loading i { display: block; width: min(264px, 68vw); height: 3px; background: #1b1e26; overflow: hidden; transform: skewX(-30deg); }
   #loading i span { display: block; width: 100%; height: 100%; background: var(--accent); transform: scaleX(.04); transform-origin: left; transition: transform .35s ease; }
-  #loading p { font: 600 12px/1.4 var(--text); color: var(--faint); letter-spacing: .02em; }
+  #loading p { font: 600 12px/1.4 var(--text); color: var(--faint); letter-spacing: .02em; text-align: center; }
   body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 
   /* ---------------- the interface: sizes in em, which grows with the window ---------------- */
   #ui { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-size: clamp(11.5px, min(1.09vw, 1.94vh), 23px); font-variant-numeric: tabular-nums; }
   body[data-state="boot"] #ui, body[data-state="film"] #ui, body[data-state="photo"] #ui, body.noui #ui { display: none; }
-  #ui button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; }
+  #ui button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: left; touch-action: manipulation; }
   #ui button:focus { outline: none; }
   #ui button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   #ui kbd { display: inline-block; min-width: 1.9em; padding: .22em .48em .26em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .3em; font: 700 .8em/1.1 var(--text); text-align: center; color: var(--paper); background: rgba(0, 0, 0, .28); }
@@ -169,7 +169,7 @@
   .backbtn svg { width: .78em; height: .78em; }
   #ui button.backbtn.sel { background: var(--paper); color: var(--ink); border-color: var(--paper); }
   #garage .backbtn { margin-bottom: -.4em; }
-  .rows { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: .5em; }
+  .rows { overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: .5em; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .rows h3 { padding: 1.05em 0 .5em; font: 800 .74em/1 var(--text); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
   .rows h3:first-child { padding-top: 0; }
   .rows h3 em { margin-left: 1em; font: 600 1em/1 var(--text); letter-spacing: .08em; text-transform: none; color: var(--faint); }
@@ -429,7 +429,9 @@
     .where h1 { font-size: 2.9em; }
     .tiles { height: 7.2em; }
     #ui button.tile.sel { transform: translateY(-.3em); }
-    #garage, #settings { top: 6em; bottom: 1em; }
+    #garage, #settings { top: 5.5em; bottom: 1em; }
+    #settings { width: min(36em, calc(100vw - max(7em, env(safe-area-inset-left) + env(safe-area-inset-right) + 2em))); }
+    #settings .about, #pause .about { min-height: 3.2em; padding-top: .5em; font-size: .85em; line-height: 1.3; }
     #garage { gap: 1em; width: 31em; }
     #garage h1 { font-size: 3em; }
     #garage header p, .specs { display: none; }
@@ -11177,7 +11179,9 @@ ${body}
   const DETAIL = {
     low: { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] },
     high: { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
-    ultra: { asphalt: 2048, cracks: 2048, soil: 1024, atlas: [] },
+    ultra: (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820
+      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 192, 0.5] }
+      : { asphalt: 2048, cracks: 2048, soil: 1024, atlas: [] },
   };
   let maps = null, wanted = null, made = null;
   const detailNow = () => wanted || (Gfx.quality === 'low' ? 'low' : Gfx.quality === 'ultra' ? 'ultra' : 'high');
@@ -13519,7 +13523,8 @@ const RoadMirror = (() => {
     uniforms.uMirrorVP.value.multiplyMatrices(lens.projectionMatrix, view.matrixWorldInverse);
 
     const main = renderer.getRenderTarget();
-    const scale = tier >= 2 ? 0.5 : 0.3;
+    const isPhone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+    const scale = isPhone ? (tier >= 2 ? 0.35 : 0.25) : (tier >= 2 ? 0.5 : 0.3);
     const w = Math.max(64, Math.round(main.width * scale)), h = Math.max(36, Math.round(main.height * scale));
     if (!target || target.width !== w || target.height !== h) {
       if (target) target.dispose();
@@ -15687,7 +15692,7 @@ void main() { gl_FragColor = vec4(skyColor(normalize(vDir)), 30000.0); }`,
 // texel) and a wide one for the roadside. Farther off the shading is baked (terrain).
 
 const Shadows = (() => {
-  const SIZE = 2048;
+  const SIZE = ((navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820) ? 1024 : 2048;
   const make = half => {
     const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.UnsignedIntType);
     depth.compareFunction = THREE.LessEqualCompare;
@@ -38050,7 +38055,7 @@ const UI = (() => {
     sel.classList.add('sel');
     if (!silent) sound.tick();
     if (sel.dataset.about !== undefined) describe(sel);
-    if (sel.classList.contains('row') || sel.parentNode.classList.contains('profile')) sel.scrollIntoView({ block: 'nearest' });
+    if (!document.body.classList.contains('touch') && (sel.classList.contains('row') || sel.parentNode.classList.contains('profile'))) sel.scrollIntoView({ block: 'nearest' });
   }
 
   const scope = () => (paused() ? refs.pause : refs.title);
@@ -40110,7 +40115,8 @@ void main() {
   let flat = null, settled = [], turn = 0, grid = 1, samples = 0;
   // what a finer scene may take: texels, and samples in all. Beyond that it is drawn less fine
   // (eight samples a texel become four first), and `drawn` says what came of it.
-  const FINEST = 16e6, MOST = 48e6;
+  const IS_PHONE = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+  const FINEST = IS_PHONE ? 3.2e6 : 16e6, MOST = IS_PHONE ? 6.4e6 : 48e6;
   let depth = null, lightA = null, lightB = null, airA = null, airB = null, dof = null, dofB = null, film = null;
   const half = () => ({ type: THREE.HalfFloatType, depthBuffer: false });
   const exact = () => ({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -40136,18 +40142,24 @@ void main() {
     const area = Math.max(1, w * h), side = level.limit || 8192;
     const fits = (g, n) => area * g * g <= FINEST && area * g * g * Math.max(n, 1) <= MOST;
     grid = level.grid > 1 ? level.grid : 1;
-    samples = level.samples || 0;
+    samples = IS_PHONE ? Math.min(level.samples || 0, 2) : (level.samples || 0);
+    if (IS_PHONE && area > 2.4e6) {
+      const k = Math.sqrt(2.4e6 / area);
+      w = Math.max(64, Math.round(w * k));
+      h = Math.max(64, Math.round(h * k));
+    }
     if (grid > 1 && samples > 4 && !fits(grid, samples)) samples = 4;
     if (grid > 1 && !fits(grid, samples)) grid = Math.min(Math.sqrt(FINEST / area), Math.sqrt(MOST / (area * Math.max(samples, 1))));
     grid = Math.max(1, Math.min(grid, side / w, side / h));
     if (grid < 1.1) grid = 1;
     // a canvas so large that the finer scene came out with fewer samples a pixel than the card's
     // own samples give alone: those alone, then
-    const alone = level.plain || level.samples || 0;
+    const alone = IS_PHONE ? Math.min(level.plain || level.samples || 0, 2) : (level.plain || level.samples || 0);
     if (level.grid > 1 && grid * grid * Math.max(samples, 1) < alone) {
       grid = 1;
       samples = alone;
     }
+    if (IS_PHONE && grid > 1) samples = 0;
     scene =new THREE.WebGLRenderTarget(Math.round(w * grid), Math.round(h * grid), { type: THREE.HalfFloatType, samples });
     flat = grid > 1 ? new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }) : null;
     settled = level.taa ? [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, half())) : [];   // a photograph makes its own when it is first taken
@@ -40508,7 +40520,7 @@ void main() {
     Pn.tSrc.value = shown;
     Pn.uTexel.value.set(1 / width, 1 / height);
     // a settled picture is a little softer: it gets a little more of the sharpening
-    Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : 1) + (mode === 1 ? tune.taaSharp : 0));
+    Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : IS_PHONE ? 1.35 : 1) + (mode === 1 ? tune.taaSharp : 0));
     Pn.uGrain.value = (fx.grain || 0) * 0.09;
     Pn.uFade.value = fx.fade === undefined ? 1 : fx.fade;
     Pn.uTime.value = time;
@@ -40535,12 +40547,20 @@ const Gfx = (() => {
   // gathered from many frames.
   // samples, taa and the sharpening are what a level gives while the player's own choice
   // (see options) says 'auto'.
-  const LEVELS = {
+  const IS_PHONE = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
+  const DESKTOP_LEVELS = {
     low: { scale: r => Math.min(r, 1) * 0.75, samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 0, taa: false, still: 0 },
     medium: { scale: r => Math.min(r, 1.25), samples: 2, ao: 4, contact: 0, air: 0, blur: 6, edge: 6, dof: 16, heat: 1, taa: false, still: 1 },
     high: { scale: r => Math.min(r, 1.5), samples: 4, ao: 6, contact: 8, air: 12, blur: 8, edge: 8, dof: 24, heat: 1, taa: true, still: 1 },
     ultra: { scale: r => Math.min(Math.max(r, 1), 2), samples: 4, ao: 9, contact: 12, air: 20, blur: 12, edge: 10, dof: 32, heat: 1, taa: true, still: 1 },
   };
+  const PHONE_LEVELS = {
+    low: { scale: r => Math.min(r, 1.5), samples: 0, ao: 0, contact: 0, air: 0, blur: 0, edge: 4, dof: 0, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 2.0), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 8, dof: 10, heat: 1, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 2.25), samples: 0, ao: 4, contact: 0, air: 0, blur: 6, edge: 8, dof: 14, heat: 1, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.5), samples: 0, ao: 6, contact: 0, air: 8, blur: 8, edge: 10, dof: 18, heat: 1, taa: true, still: 1 },
+  };
+  const LEVELS = IS_PHONE ? PHONE_LEVELS : DESKTOP_LEVELS;
   let quality = 'high';
 
   // ---- the player's own choices on top of the level ----
@@ -40581,8 +40601,8 @@ const Gfx = (() => {
     const base = LEVELS[quality], out = { ...base };
     delete out.scale;
     const cap = learn() || 4;
-    const fine = chosen.scale === 'auto' ? 1 : Math.max(chosen.scale, 100) / 100;
-    const aa = chosen.aa === 'auto' ? base.samples : chosen.aa;
+    const fine = chosen.scale === 'auto' ? 1 : (IS_PHONE ? Math.min(Math.max(chosen.scale, 100), 125) : Math.max(chosen.scale, 100)) / 100;
+    const aa = chosen.aa === 'auto' ? base.samples : (IS_PHONE && chosen.aa === 16 ? 2 : chosen.aa);
     out.grid = fine;
     out.samples = Math.min(aa, cap);
     if (aa === 16) {
@@ -40641,7 +40661,7 @@ const Gfx = (() => {
     const pixels = (window.innerWidth || 1280) * (window.innerHeight || 720) * ratio * ratio;
     const phone = (navigator.maxTouchPoints || 0) > 1 && Math.min(screen.width, screen.height) < 820;
     if (/swiftshader|llvmpipe|software|basic render/i.test(chip)) return 'low';
-    if (phone) return /Apple|Adreno \(TM\) 7[3-9]\d|Adreno \(TM\) 8|Immortalis|Xclipse 9/i.test(chip) ? 'medium' : 'low';
+    if (phone) return /Apple|Adreno \(TM\) 7[3-9]\d|Adreno \(TM\) 8|Immortalis|Xclipse 9/i.test(chip) || !chip ? 'high' : 'medium';
     // desktop and laptop cards with room to spare
     if (/RTX\s*(20[78]0|30[6-9]0|40[6-9]0|50[6-9]0)|RX\s*(68|69|7[7-9]|90)\d0|Apple M\d+ (Max|Ultra)/i.test(chip)) return pixels > 3.2e6 ? 'high' : 'ultra';
     if (/RTX|GTX\s*(10[6-8]0|16[5-6]0)|RX\s*(5[6-9]|6[6-7]|76)\d0|Arc\(?TM\)?\s*[AB][57]|Apple M\d+ Pro/i.test(chip)) return pixels > 4.5e6 ? 'medium' : 'high';
@@ -40657,7 +40677,9 @@ const Gfx = (() => {
   // the canvas's pixels against CSS pixels: the level's own idea, or the player's per cent of
   // the device's pixels (what goes beyond 100 is drawn inside, see options)
   function pixelRatio(device) {
-    return chosen.scale === 'auto' ? LEVELS[quality].scale(device) : device * Math.min(chosen.scale, 100) / 100;
+    if (chosen.scale === 'auto') return LEVELS[quality].scale(device);
+    const maxRatio = IS_PHONE ? Math.min(device, 2.5) : device;
+    return maxRatio * Math.min(chosen.scale, 100) / 100;
   }
   function resize(width, height) {
     Post.resize(width, height);
