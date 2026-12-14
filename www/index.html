@@ -1976,12 +1976,13 @@ function buildEngineLouvres() {
     return [lerp(p[0], q[0], t), lerp(p[1], q[1], t)];
   };
   const parts = [];
+  const t0 = IS_MOBILE ? 0.0024 : 0.0015, t1 = IS_MOBILE ? -0.0045 : -0.003, b0 = IS_MOBILE ? 0.0172 : 0.016, b1 = IS_MOBILE ? 0.0095 : 0.011;
   for (let k = 0; k < 6; k++) {
     const x = -1.45 + 0.092 * k;
     const blade = sweptSolid(28, i => {
       const v = 0.40 * i / 27;
       const [zf, yf] = at(x + 0.030, v), [zb, yb] = at(x - 0.022, v);
-      return [[x + 0.030, yf + 0.0015, zf], [x - 0.022, yb + 0.016, zb], [x - 0.022, yb + 0.011, zb], [x + 0.030, yf - 0.003, zf]];
+      return [[x + 0.030, yf + t0, zf], [x - 0.022, yb + b0, zb], [x - 0.022, yb + b1, zb], [x + 0.030, yf + t1, zf]];
     });
     parts.push(blade, mirrorZ(blade));
   }
@@ -7745,7 +7746,7 @@ const Settings = (() => {
   const LINES = ['off', 'brake', 'full'];
   const WEATHERS = ['clear', 'wet', 'rain', 'live'];
   const PICTURE = IS_MOBILE ? {
-    textures: ['auto', 'low', 'high'], aniso: ['auto', 4, 8],
+    textures: ['auto', 'low', 'high'], aniso: ['auto', 4, 8, 16],
     aa: ['auto', 0, 2], taa: ['auto', false], sharp: [0, 1, 2],
     scale: ['auto', 75, 100, 125], shadows: ['auto', 'low', 'high'], scenery: ['auto', 0, 1, 2, 3],
     ao: ['auto', 0, 1], rays: ['auto', 0, 1], blur: ['auto', 0, 1], bloom: ['auto', 0, 1, 2],
@@ -11194,7 +11195,7 @@ ${body}
   const DETAIL = {
     low: { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 192, 0.5] },
     high: IS_MOBILE
-      ? { asphalt: 512, cracks: 512, soil: 512, atlas: [2048, 256, 0.5] }
+      ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
       : { asphalt: 1024, cracks: 1024, soil: 512, atlas: [] },
     ultra: IS_MOBILE
       ? { asphalt: 1024, cracks: 1024, soil: 512, atlas: [2048, 256, 0.5] }
@@ -18659,10 +18660,10 @@ void main() {
 
 const Nature = (() => {
   const BAND = 14;
-  const NEAR = IS_MOBILE ? [65, 92, 118, 150] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
-  const SHRUBS = IS_MOBILE ? [65, 95, 130, 175] : [90, 140, 200, 280];        // how far bushes are drawn
-  const GRASS = IS_MOBILE ? [28, 42, 54, 70] : [36, 55, 70, 90];            // how far grass reaches
-  const GRASS_MOST = IS_MOBILE ? 76 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
+  const NEAR = IS_MOBILE ? [65, 92, 130, 165] : [90, 140, 155, 200];          // where tree meshes hand over to pictures, by quality
+  const SHRUBS = IS_MOBILE ? [65, 100, 150, 200] : [90, 140, 200, 280];        // how far bushes are drawn
+  const GRASS = IS_MOBILE ? [28, 44, 60, 76] : [36, 55, 70, 90];            // how far grass reaches
+  const GRASS_MOST = IS_MOBILE ? 82 : 112;                    // beyond this a tuft is smaller than a pixel and only shimmers
   // within this a plant shows every leaf; past it (and everywhere on low) only its main body
   const DETAIL = IS_MOBILE ? { low: 0, medium: 22, high: 34, ultra: 54 } : { low: 0, medium: 30, high: 48, ultra: 80 };
   const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -24289,11 +24290,13 @@ vec4 wcBeads(vec2 q, float cell, float dens, float rmin, float rmax, float px, f
   d += r * 0.13 * vec2(sin(d.y / max(r, 1e-5) * 2.6 + g.y * 31.0), sin(d.x / max(r, 1e-5) * 2.3 + h.x * 37.0));
 #endif
   float l = length(d);
-  float seen = step(h.z, dens) * clamp(1.8 * r / px - 0.7, 0.0, 1.0);
-  float cover = seen * clamp((r - l) / px + 0.5, 0.0, 1.0);
-  float x = min(l / max(r, 1e-5), 0.92);
-  vec2 slope = d / max(l, 1e-5) * (0.7 * x / sqrt(1.0 - x * x));
-  return vec4(slope * cover, cover, cover * smoothstep(0.55, 0.92, x));
+  float pxaa = max(px, 1e-5);
+  float seen = step(h.z, dens) * smoothstep(0.85 * pxaa, 2.25 * pxaa, r);
+  float cover = seen * clamp((r - l) / (pxaa * 1.2) + 0.55, 0.0, 1.0);
+  float beadForm = smoothstep(1.0 * pxaa, 2.6 * pxaa, r);
+  float x = min(l / max(r, 1e-5), 0.90);
+  vec2 slope = d / max(l, 1e-5) * ((0.35 + 0.35 * beadForm) * x / sqrt(1.0 - x * x));
+  return vec4(slope * cover, cover, cover * smoothstep(0.60, 0.92, x) * beadForm);
 }
 
 // water running towards -q.x in lanes across q.y: a drop in front, a breaking thread behind
@@ -37915,13 +37918,13 @@ const UI = (() => {
   // the whole picture in one choice: [id, name, whom it is for, load on the graphics card, what it holds]
   const PROFILES = IS_MOBILE ? [
     ['low', '60 FPS', 'Макс. плавность', 1,
-      'Чёткий 1.35× рендер без динамических теней и тяжёлых эффектов. Для стабильных 60 FPS на любом iPhone.'],
+      'Чёткий 1.4× рендер без динамических теней и тяжёлых эффектов. Для стабильных 60 FPS на любом iPhone.'],
     ['medium', 'Баланс', 'Оптимум iPhone', 2,
-      'Чёткий 1.6× рендер, динамические тени от авто и блики. Отличный баланс графики и скорости.'],
+      'Чёткий 1.65× рендер, сглаживание краёв, тени от авто и блики. Отличный баланс графики и скорости.'],
     ['high', 'Высокое', 'Рекомендуемый', 3,
-      'Retina 1.8×, сглаживание краёв, тени, живые отражения в лужах и полная прорисовка трассы.'],
+      'Retina 2.0× + 2× MSAA сглаживание, тени, живые отражения в лужах и чёткая дальность.'],
     ['ultra', 'Максимум', 'Для Pro-моделей', 4,
-      'Retina 2.0×, мягкое затенение в щелях (AO), лучи света и максимальная дальность.'],
+      'Retina 2.15× + 2× MSAA, мягкое затенение в щелях (AO), лучи света и максимальная дальность.'],
   ] : [
     ['low', 'Низкий', 'Слабые ПК и телефоны', 1,
       'Самая лёгкая картинка: кадр мельче экрана, без сглаживания, близкая прорисовка, простые тени и эффекты. Для встроенной графики.'],
@@ -37949,10 +37952,10 @@ const UI = (() => {
     ]],
     ['Детализация', [
       ['aa', 'Сглаживание', IS_MOBILE
-        ? [['auto', 'Авто'], [0, 'Выкл'], [2, 'Сглаж. краёв']]
+        ? [['auto', 'Авто'], [0, 'Выкл'], [2, '2× MSAA']]
         : [['auto', 'Авто'], [0, 'Выкл'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']],
         IS_MOBILE
-          ? 'Лёгкое сглаживание контуров без тяжёлого MSAA, сохраняет чёткость и FPS на iPhone.'
+          ? 'Аппаратное 2× MSAA сглаживает тонкие решётки, крылья и горизонт без лагов на Apple GPU.'
           : 'Убирает «лесенку» на кромках. 16× даёт самую чистую и самую тяжёлую картинку.', 4],
       ...(IS_MOBILE ? [] : [['taa', 'Защита от мерцания', [['auto', 'Авто'], [true, 'Вкл'], [false, 'Выкл']],
         'Сглаживание во времени: ограждения, разметка и блики перестают мерцать.', 1]]),
@@ -37963,7 +37966,7 @@ const UI = (() => {
         : [['auto', 'Авто'], ['low', 'Низкое'], ['high', 'Высокое'], ['ultra', 'Ультра']],
         'Подробность асфальта, земли и камня.', 1],
       ['aniso', 'Анизотропная фильтрация', IS_MOBILE
-        ? [['auto', 'Авто'], [4, '4×'], [8, '8×']]
+        ? [['auto', 'Авто'], [4, '4×'], [8, '8×'], [16, '16×']]
         : [['auto', 'Авто'], [4, '4×'], [8, '8×'], [16, '16×']],
         'Чёткость дороги и стен под острым углом. Видеокарту почти не нагружает.', 1],
       ['shadows', 'Качество теней', IS_MOBILE
@@ -40158,7 +40161,7 @@ void main() {
   let flat = null, settled = [], turn = 0, grid = 1, samples = 0;
   // what a finer scene may take: texels, and samples in all. Beyond that it is drawn less fine
   // (eight samples a texel become four first), and `drawn` says what came of it.
-  const FINEST = IS_MOBILE ? 1.45e6 : 16e6, MOST = IS_MOBILE ? 2.9e6 : 48e6;
+  const FINEST = IS_MOBILE ? 1.75e6 : 16e6, MOST = IS_MOBILE ? 3.8e6 : 48e6;
   let depth = null, lightA = null, lightB = null, airA = null, airB = null, dof = null, dofB = null, film = null;
   const half = () => ({ type: THREE.HalfFloatType, depthBuffer: false });
   const exact = () => ({ type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
@@ -40181,7 +40184,7 @@ void main() {
     stale = false;
     for (const t of [scene, flat, past, depth, lightA, lightB, airA, airB, dof, dofB, film, ...chain, ...rays, ...settled]) t && t.dispose();
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
-    past = new THREE.WebGLRenderTarget(IS_MOBILE ? qw : hw, IS_MOBILE ? qh : hh, { type: THREE.HalfFloatType, depthBuffer: false });
+    past = new THREE.WebGLRenderTarget(hw, hh, { type: THREE.HalfFloatType, depthBuffer: false });
     SHARED.uPrevValid.value = 0;
     SHARED.uPrevScene.value = WHITE_TEXEL;
     // the scene finer than the picture (a render scale above 100 %, or 16 samples a pixel as
@@ -40189,7 +40192,7 @@ void main() {
     const area = Math.max(1, w * h), side = level.limit || 8192;
     const fits = (g, n) => area * g * g <= FINEST && area * g * g * Math.max(n, 1) <= MOST;
     grid = level.grid > 1 ? level.grid : 1;
-    samples = IS_MOBILE ? 0 : (level.samples || 0);
+    samples = IS_MOBILE ? Math.min(level.samples || 0, 2) : (level.samples || 0);
     if (grid > 1 && samples > 4 && !fits(grid, samples)) samples = 4;
     if (grid > 1 && !fits(grid, samples)) grid = Math.min(Math.sqrt(FINEST / area), Math.sqrt(MOST / (area * Math.max(samples, 1))));
     grid = Math.max(1, Math.min(grid, side / w, side / h));
@@ -40568,7 +40571,7 @@ void main() {
       Pn.tSrc.value = shown;
       Pn.uTexel.value.set(1 / width, 1 / height);
       // a settled picture is a little softer: it gets a little more of the sharpening
-      Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : 1) + (mode === 1 ? tune.taaSharp : 0));
+      Pn.uSharp.value = level.sharp === 0 ? 0 : Math.min(0.21, tune.sharpen * (level.sharp === 2 ? 1.55 : 1) + (mode === 1 ? tune.taaSharp : (IS_MOBILE ? 0.045 : 0)));
       Pn.uGrain.value = (fx.grain || 0) * 0.09;
       Pn.uFade.value = fx.fade === undefined ? 1 : fx.fade;
       Pn.uTime.value = time;
@@ -40597,10 +40600,10 @@ const Gfx = (() => {
   // samples, taa and the sharpening are what a level gives while the player's own choice
   // (see options) says 'auto'.
   const LEVELS = IS_MOBILE ? {
-    low: { scale: r => Math.min(r, 1.35), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 0, dof: 8, heat: 0, taa: false, still: 0 },
-    medium: { scale: r => Math.min(r, 1.60), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 10, heat: 0, taa: false, still: 1 },
-    high: { scale: r => Math.min(r, 1.85), samples: 0, ao: 0, contact: 0, air: 0, blur: 6, edge: 6, dof: 12, heat: 1, taa: false, still: 1 },
-    ultra: { scale: r => Math.min(r, 2.05), samples: 0, ao: 4, contact: 0, air: 0, blur: 8, edge: 8, dof: 16, heat: 1, taa: false, still: 1 },
+    low: { scale: r => Math.min(r, 1.40), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 0, dof: 8, heat: 0, taa: false, still: 0 },
+    medium: { scale: r => Math.min(r, 1.65), samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 10, heat: 0, taa: false, still: 1 },
+    high: { scale: r => Math.min(r, 2.00), samples: 2, ao: 0, contact: 0, air: 0, blur: 6, edge: 6, dof: 12, heat: 1, taa: false, still: 1 },
+    ultra: { scale: r => Math.min(r, 2.15), samples: 2, ao: 4, contact: 0, air: 0, blur: 8, edge: 8, dof: 16, heat: 1, taa: false, still: 1 },
   } : {
     low: { scale: r => Math.min(r, 1) * 0.75, samples: 0, ao: 0, contact: 0, air: 0, blur: 4, edge: 4, dof: 12, heat: 0, taa: false, still: 0 },
     medium: { scale: r => Math.min(r, 1.25), samples: 2, ao: 4, contact: 0, air: 0, blur: 6, edge: 6, dof: 16, heat: 1, taa: false, still: 1 },
@@ -40651,7 +40654,7 @@ const Gfx = (() => {
     delete out.scale;
     const cap = learn() || 4;
     const fine = chosen.scale === 'auto' ? 1 : Math.min(Math.max(chosen.scale, 100) / 100, IS_MOBILE ? 1.25 : 2);
-    const aa = IS_MOBILE ? 0 : (chosen.aa === 'auto' ? base.samples : chosen.aa);
+    const aa = IS_MOBILE ? Math.min(chosen.aa === 'auto' ? base.samples : chosen.aa, 2) : (chosen.aa === 'auto' ? base.samples : chosen.aa);
     out.grid = fine;
     out.samples = Math.min(aa, cap);
     if (aa === 16) {
