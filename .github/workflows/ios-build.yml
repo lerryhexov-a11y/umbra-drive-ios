@@ -41,7 +41,7 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build
 
-      - name: Package unsigned IPA
+      - name: Verify linked frameworks and package unsigned IPA
         run: |
           APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           if [ -z "$APP_PATH" ]; then
@@ -49,6 +49,11 @@ jobs:
             exit 1
           fi
           echo "Found app bundle: $APP_PATH"
+          otool -L "$APP_PATH/App"
+          if otool -L "$APP_PATH/App" | grep -E "SwiftUICore\.framework|SwiftUI\.framework"; then
+            echo "Error: SwiftUI/SwiftUICore linked — would crash on iOS 16"
+            exit 1
+          fi
           mkdir -p build/Payload
           cp -R "$APP_PATH" build/Payload/
           cd build
